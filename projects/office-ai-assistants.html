@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Office AI Assistants - case study</title>
+<meta name="description" content="Private AI assistants for each office team: local LLM, MCP tools server, budgeted Claude, privacy by design.">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap"><a class="brand" href="../index.html">Mattia Baldassarre</a><nav class="nav"><a href="../index.html#projects">Projects</a><a href="../index.html#experience">Experience</a><a href="../index.html#contact">Contact</a></nav></div></header>
+
+<main class="wrap case">
+  <p class="eyebrow">Work project · Compagnia delle Opere · 2026</p>
+  <h1>Office AI Assistants</h1>
+  <p class="lead">A private AI platform where every office team has its own assistant, with tools built for its work. It runs on an office PC with a local model and uses Claude only when needed, within a monthly budget.</p>
+  <p class="meta"><span>Role: design and full development</span><span>Status: complete, tested on a staging copy</span><span>Code: private (employer's property)</span></p>
+  <div class="btns"><a class="btn primary" href="../demos/office-ai-assistants/">Open the interactive demo →</a></div>
+  <p class="it" style="margin-top:22px"><strong>In italiano:</strong> piattaforma di assistenti IA per l'ufficio. Ogni area ha il suo agente con strumenti dedicati (file, documenti, presentazioni, video, Claude con budget). Gira in locale, impara con l'uso grazie a memoria e quaderno dell'area, e informa i colleghi su novità e AI Act.</p>
+
+  <div class="facts">
+    <div class="fact"><b>44</b><span>automated tests</span></div>
+    <div class="fact"><b>~3,900</b><span>lines in the MCP tools server</span></div>
+    <div class="fact"><b>25</b><span>tools for the largest team</span></div>
+    <div class="fact"><b>1 command</b><span>to install (PowerShell)</span></div>
+  </div>
+
+  <div class="prose">
+    <h2>The problem</h2>
+    <p>Colleagues were using public AI chats with no rules: data left the office, nothing was remembered about how each team works, and costs were not controlled. The organisation needed one private tool that gets more useful with use. It also had to keep people informed on the EU AI Act and safe data handling.</p>
+
+    <h2>What I built</h2>
+    <ul>
+      <li><b>Accounts bound to a team.</b> The admin creates each account and assigns its team. People see their team's agent through LibreChat groups, and tools of other teams are blocked on the server, not just hidden.</li>
+      <li><b>An MCP tools server, written from scratch.</b> Each team gets its own tools:
+        <ul>
+          <li>search and read team documents;</li>
+          <li>create Word documents and PowerPoint decks;</li>
+          <li>subtitle videos and blur backgrounds with ffmpeg;</li>
+          <li>ask Claude within a per-team monthly budget.</li>
+        </ul></li>
+      <li><b>Files page from a signed link.</b> The assistant hands out a personal link (HMAC-signed, 2-hour expiry), so nobody needs to remember a password.</li>
+      <li><b>Assistants that improve with use:</b>
+        <ul>
+          <li>a personal memory, written by the local model;</li>
+          <li>a team "notebook" of good practices that agents propose and the admin approves;</li>
+          <li>an "AI Coach" agent that teaches how to prompt, check and choose between models.</li>
+        </ul></li>
+      <li><b>Continuous information.</b> The admin publishes news and every assistant mentions it once to each colleague. Approved practices become news on their own, and a weekly tip covers the AI Act and data safety.</li>
+      <li><b>Optional first-access questionnaire.</b> It tailors the assistant to each person. The admin sees only an anonymous, aggregated summary (minimum group size 5).</li>
+    </ul>
+
+    <h2>Architecture</h2>
+    <div class="flow" aria-label="Architecture diagram">
+      <div class="node">Browser<small>colleagues</small></div><span class="arrow">→</span>
+      <div class="node">LibreChat<small>agents · memory · groups</small></div><span class="arrow">→</span>
+      <div class="node">Ollama<small>local model on the office PC</small></div>
+    </div>
+    <div class="flow">
+      <div class="node">LibreChat</div><span class="arrow">→ MCP + user id →</span>
+      <div class="node">Tools server<small>Node.js 22 · MCP SDK · zod</small></div><span class="arrow">→</span>
+      <div class="node">Files · Word · PowerPoint · video</div>
+      <div class="node">Claude API<small>monthly budget per team</small></div>
+      <div class="node">Notebooks · news · profiles</div>
+    </div>
+    <p>LibreChat runs in Docker (MongoDB, Meilisearch, pgvector, RAG API). The tools server is stateless: one MCP server per request, and each request carries the user's identity, which LibreChat substitutes into a header. That identity decides the team, the tools, the profile and the news.</p>
+
+    <h2>Technical choices I'm proud of</h2>
+    <ul>
+      <li><b>Fail closed.</b> If the team mapping file is damaged, nobody gets tools, instead of everybody getting everything.</li>
+      <li><b>Signed tokens with separate purposes.</b> A questionnaire link cannot open the files page. Cookies are HttpOnly, POSTs need a custom header against CSRF, and login attempts are rate-limited.</li>
+      <li><b>Privacy by design:</b>
+        <ul>
+          <li>profiles keep no name or email;</li>
+          <li>usage statistics are per team, never per person;</li>
+          <li>data is deleted automatically after a year;</li>
+          <li>a privacy note and AI Act obligations were written for the office.</li>
+        </ul></li>
+      <li><b>Real deployment problems found and fixed:</b>
+        <ul>
+          <li>with Docker Desktop on Windows every client shares one IP, so I replaced LibreChat's per-IP bans and limits with per-user ones;</li>
+          <li>the start script now restarts LibreChat when its configuration changes.</li>
+        </ul></li>
+    </ul>
+
+    <h2>Tools and why I chose them</h2>
+    <ul>
+      <li><b>LibreChat:</b> an open-source chat interface that already has agents, per-user memory, groups and MCP support. Building that from scratch would have taken months, and colleagues get a familiar ChatGPT-like screen.</li>
+      <li><b>Ollama with a local model:</b> everyday questions are answered on the office PC, so data stays in the building and there is no per-message cost.</li>
+      <li><b>Claude through the API, with a monthly budget per team:</b> for the hard tasks a local model can't do well. The budget and the per-person consent keep cost and privacy under control.</li>
+      <li><b>An MCP server written from scratch (Node.js + MCP SDK + zod):</b> MCP is the standard way to give an agent tools. Writing my own server let me check each team's permissions on the server, and zod validates every tool input.</li>
+      <li><b>docx, pptxgenjs and ffmpeg:</b> they create real Word and PowerPoint files and process video inside the container, with no Office licence on the server.</li>
+      <li><b>Docker:</b> LibreChat needs MongoDB, a search engine and a vector store. Docker installs them all together and the same way on every PC.</li>
+      <li><b>PowerShell installer:</b> one command on Windows generates the secrets, the configuration and the per-team tools, so it can be reinstalled without me.</li>
+    </ul>
+
+    <h2>Stack</h2>
+    <div class="stack"><span>Node.js 22</span><span>Model Context Protocol</span><span>LibreChat</span><span>Ollama</span><span>Claude API</span><span>Docker</span><span>MongoDB</span><span>PowerShell</span><span>docx · pptxgenjs</span><span>ffmpeg</span></div>
+
+    <p class="note" style="margin-top:28px">The source code belongs to my employer and stays private. The demo uses made-up data and a neutral theme. I'm happy to walk through the code in an interview.</p>
+  </div>
+</main>
+
+<footer><div class="wrap"><a href="../index.html">← All projects</a></div></footer>
+</body>
+</html>

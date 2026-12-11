@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Webinar Email Automation - case study</title>
+<meta name="description" content="Local Windows app that turns Google Forms sign-ups into scheduled webinar confirmations and reminders, sent through Outlook only after a person approves them.">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap"><a class="brand" href="../index.html">Mattia Baldassarre</a><nav class="nav"><a href="../index.html#projects">Projects</a><a href="../index.html#experience">Experience</a><a href="../index.html#contact">Contact</a></nav></div></header>
+
+<main class="wrap case">
+  <p class="eyebrow">Work project · Compagnia delle Opere · 2026</p>
+  <h1>Webinar Email Automation</h1>
+  <p class="lead">A local app for two teams that run webinars. It reads the sign-ups from a Google Sheet and schedules the confirmation, the reminders and the follow-ups. Emails leave from the team's own Outlook account, and only after a person has approved them. You set up a webinar once and it runs by itself.</p>
+  <p class="meta"><span>Role: analysis, design and development (with an AI coding agent)</span><span>Status: in use</span><span>Code: private (employer's property)</span></p>
+  <div class="btns"><a class="btn primary" href="../demos/webinar-automation/">Open the interactive demo →</a></div>
+  <p class="it" style="margin-top:22px"><strong>In italiano:</strong> programma locale per Windows che gestisce i webinar di due aree. Legge le iscrizioni da Google Fogli, prepara e programma conferme e promemoria e li invia con Outlook solo dopo l'approvazione di una persona. Dalla locandina un modello di IA ricava i dati del webinar e le bozze delle email, senza inventare i campi mancanti. È in uso.</p>
+
+  <div class="facts">
+    <div class="fact"><b>352</b><span>automated test cases</span></div>
+    <div class="fact"><b>2</b><span>npm dependencies in the whole app</span></div>
+    <div class="fact"><b>6+</b><span>scheduled messages per webinar</span></div>
+    <div class="fact"><b>27</b><span>releases, October to December 2026</span></div>
+  </div>
+
+  <div class="prose">
+    <h2>The problem</h2>
+    <p>Two teams run free webinars. People sign up with a Google Form, and each webinar needs a confirmation for every new registrant, reminders before the event and a message afterwards, all sent from the team's own mailbox. Doing it by hand meant someone had to watch every webinar. The request was simple: "I don't want to follow each webinar operationally". While analysing it I also found that nobody recorded attendance, so there was no way to write differently to people who came and people who missed it.</p>
+
+    <h2>What I built</h2>
+    <ul>
+      <li><b>Two areas with separate profiles:</b> each has its own Google account, Outlook sender, templates and signature.</li>
+      <li><b>A four-step creation wizard:</b> Webinar → Registrants → Emails → Check. The Google Sheet is picked from a list read from Drive.</li>
+      <li><b>Drafts from the poster.</b> Upload the webinar poster (PDF, image or text). An AI model extracts the details and four email texts into a fixed JSON schema. Missing fields are flagged, not invented, and you choose what to apply.</li>
+      <li><b>A sending engine:</b>
+        <ul>
+          <li>a confirmation for each new sign-up, with the Sheet read every minute and a calendar file attached;</li>
+          <li>a reminder two days before (moved to Friday if it falls on a Saturday, to Monday if on a Sunday), one hour before and ten minutes before;</li>
+          <li>optional extra reminder and follow-up, and different emails for attendees and absentees from the attendance CSV.</li>
+        </ul></li>
+      <li><b>Webinars that don't step on each other:</b> preferred send slots, and the one-hour reminder can move up to 5 minutes to avoid overlapping another webinar's sends.</li>
+      <li><b>A person stays in control:</b>
+        <ul>
+          <li>saving and approving are separate actions;</li>
+          <li>approval freezes the texts;</li>
+          <li>you can revoke, pause or resume;</li>
+          <li>an uncertain outcome must be checked by hand and is never resent automatically.</li>
+        </ul></li>
+      <li><b>Notifications:</b> Windows notifications, a weekday summary at 17:40 with counts only (no names or addresses), and reminders before the Google key expires.</li>
+    </ul>
+
+    <h2>Architecture</h2>
+    <div class="flow" aria-label="Architecture diagram">
+      <div class="node">Google Forms → Sheet<small>sign-ups</small></div><span class="arrow">→ Sheets API, every 60 s →</span>
+      <div class="node">Node.js engine<small>on the operator's PC</small></div><span class="arrow">→</span>
+      <div class="node">Outlook (classic)<small>via COM from PowerShell</small></div><span class="arrow">→</span>
+      <div class="node">Registrants<small>one email each</small></div>
+    </div>
+    <div class="flow">
+      <div class="node">Poster<small>PDF · PNG · TXT</small></div><span class="arrow">→</span>
+      <div class="node">AI model in a sandbox<small>fixed JSON schema</small></div><span class="arrow">→</span>
+      <div class="node">Local web UI<small>localhost only · explicit approval</small></div><span class="arrow">→</span>
+      <div class="node">Local store<small>atomic JSON files · backups · encrypted credentials</small></div>
+    </div>
+    <p>It is a local program started from a <code>.bat</code> file: no public website and no server to maintain. The interface is a small web app on <code>localhost</code>, in plain JavaScript.</p>
+
+    <h2>Technical choices I'm proud of</h2>
+    <ul>
+      <li><b>No double sends.</b> Every attempt is recorded <i>before</i> the message is handed to Outlook. Uncertain outcomes are never retried automatically, accepted messages can't be approved again, and checkpoints let the engine restart after a reboot without duplicates. Each case has tests.</li>
+      <li><b>Reliable on Windows:</b>
+        <ul>
+          <li>a lock stops two processes from running the engine at the same time (tested with a separate process);</li>
+          <li>writes are atomic and survive the short file locks Windows imposes.</li>
+        </ul></li>
+      <li><b>Correct times:</b> Europe/Rome with daylight-saving changes, the weekend rule, spreading sends between close webinars, and a same-day catch-up for a reminder approved late.</li>
+      <li><b>Outlook automation done carefully:</b> it picks the exact sender account, checks that Exchange is connected and sends each message to one recipient only.</li>
+      <li><b>AI as a controlled extractor, not an actor:</b>
+        <ul>
+          <li>the model runs ephemeral, in a read-only sandbox, with web, shell and plugins off and a 180-second limit;</li>
+          <li>it must answer in a fixed JSON schema;</li>
+          <li>the prompt treats the poster as untrusted, against instructions hidden inside it;</li>
+          <li>generating drafts never authorises a send.</li>
+        </ul></li>
+      <li><b>Credentials:</b> encrypted with Windows DPAPI, tied to the Windows user. A Google service account avoids repeating the OAuth consent every week.</li>
+      <li><b>An incident, fixed for good.</b> Two Windows contexts once saw two different data folders, and the app showed an empty list. Now the data store has a fixed identity: if it doesn't match, the app stops instead of opening an empty store.</li>
+      <li><b>UX research first:</b> three HTML prototypes with made-up data, and a comparison with commercial webinar tools and the GOV.UK "check answers" pattern.</li>
+    </ul>
+
+    <h2>Tools and why I chose them</h2>
+    <ul>
+      <li><b>Node.js with the built-in HTTP server:</b> the job is scheduling, I/O and calling APIs, which Node does well. Without a framework there are only two npm dependencies, so there is little to update and little attack surface.</li>
+      <li><b>Google Sheets API with a service account:</b> the team already collects sign-ups with Google Forms. A service account with read-only access needs no weekly login.</li>
+      <li><b>Outlook (classic) via COM from PowerShell:</b> the emails must leave from the team's real mailbox, with its signature and its Sent folder. Outlook is already configured on the PC, so no SMTP password has to be stored.</li>
+      <li><b>JSON files instead of a database:</b> a few hundred records per webinar. Atomic writes, a lock and backups give safety without installing a database.</li>
+      <li><b>Windows DPAPI:</b> the operating system encrypts the credentials for that user; no master password to invent or lose.</li>
+      <li><b>An AI coding CLI in exec mode with an output schema:</b> it reads PDFs and images well, and the schema plus the sandbox turn it into a predictable extractor.</li>
+      <li><b>node:test + Playwright:</b> the built-in test runner keeps dependencies at two; Playwright checks the real interface in a browser.</li>
+    </ul>
+
+    <h2>Honest limits</h2>
+    <ul>
+      <li>It runs on one Windows PC with Outlook: it is not a multi-user web service.</li>
+      <li>The git history stops at an early version; later releases are kept as copies with a hash manifest. Moving everything back to git is on the list.</li>
+      <li>I haven't published usage numbers (webinars handled, emails sent) yet.</li>
+    </ul>
+
+    <h2>Stack</h2>
+    <div class="stack"><span>Node.js (ES modules)</span><span>node:http</span><span>Google Sheets &amp; Drive API</span><span>Outlook COM · PowerShell</span><span>Windows DPAPI</span><span>Vanilla JavaScript</span><span>AI coding CLI (JSON schema)</span><span>Poppler</span><span>node:test</span><span>Playwright</span></div>
+
+    <p class="note" style="margin-top:28px">The source code belongs to my employer and stays private. The demo uses a made-up webinar, people and addresses, and a neutral theme. I'm happy to walk through the code in an interview.</p>
+  </div>
+</main>
+
+<footer><div class="wrap"><a href="../index.html">← All projects</a></div></footer>
+</body>
+</html>

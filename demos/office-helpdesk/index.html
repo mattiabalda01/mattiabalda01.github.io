@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo - Office Helpdesk</title>
+<meta name="description" content="Interactive demo with made-up data: the internal requests app used by a real office, rebuilt with the same layout and workflow.">
+<style>
+  /* Demo ricostruita da zero: stessa struttura dell'app vera, palette neutra. */
+  :root {
+    color-scheme: light;
+    --page: #f3f5f4; --surface: #fff; --surface-soft: #f7f9f8; --text: #1f2a2b; --muted: #5d6e6d; --line: #dbe3e1; --line-strong: #b4c5c2;
+    --nav: #183b3d; --nav-hover: #24524f; --nav-text: #fff; --nav-muted: #b5cdc9;
+    --accent: #23675f; --accent-hover: #1b524c; --accent-text: #fff; --selected: #e6f1ee; --selected-line: #7fb1a8; --focus: #3d8f85;
+    --warning-bg: #fff3df; --warning-text: #8a530c; --success-bg: #e8f3ed; --success-text: #276143; --danger: #ad3042; --danger-bg: #fbeef0; --internal-bg: #f7f2e8;
+    --shadow: 0 4px 20px rgb(24 59 61 / 9%);
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page: #121a1a; --surface: #1a2526; --surface-soft: #1f2c2d; --text: #e9f1ef; --muted: #a3b8b4; --line: #32443f; --line-strong: #506662;
+    --nav: #10292a; --nav-hover: #22413f; --nav-text: #f0f7f5; --nav-muted: #b2c9c5;
+    --accent: #92d0c5; --accent-hover: #b7e3db; --accent-text: #0f2e2a; --selected: #21403c; --selected-line: #79b0a6; --focus: #9fd6cc;
+    --warning-bg: #44341e; --warning-text: #f5d295; --success-bg: #203d32; --success-text: #a7dbc0; --danger: #ffb6c1; --danger-bg: #412731; --internal-bg: #342f24;
+    --shadow: 0 4px 20px rgb(0 0 0 / 18%);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-width: 320px; background: var(--page); color: var(--text); font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
+  button, input, select, textarea { font: inherit; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; opacity: .58; }
+  [hidden] { display: none !important; }
+  a { color: var(--accent); text-underline-offset: 3px; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+  h1, h2, h3, h4, p { margin-top: 0; }
+  h1, h2, h3, h4 { font-weight: 600; letter-spacing: -.015em; }
+
+  .demo-bar { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 7px 18px; background: #0d1f20; color: #b9cfcb; font-size: 13px; }
+  .demo-bar a { color: #fff; font-weight: 600; text-decoration: none; }
+
+  .shell { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: calc(100vh - 36px); }
+  .sidebar { display: flex; flex-direction: column; gap: 8px; padding: 24px 16px 18px; color: var(--nav-text); background: var(--nav); position: sticky; top: 0; height: calc(100vh - 36px); overflow-y: auto; }
+  .brand { display: block; padding: 0 12px 12px; font-size: 21px; font-weight: 650; letter-spacing: -.02em; line-height: 1.25; }
+  .brand small { display: block; margin-top: 8px; color: var(--nav-muted); font-size: 12px; font-weight: 400; letter-spacing: 0; }
+  .nav-group + .nav-group { margin-top: 16px; }
+  .nav-caption { margin: 8px 12px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--nav-muted); }
+  .nav-items { display: grid; gap: 5px; }
+  .nav-link { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--nav-muted); text-align: left; font-size: 14px; line-height: 1.4; transition: background-color .12s ease; }
+  .nav-link:hover { color: var(--nav-text); background: var(--nav-hover); }
+  .nav-link[aria-current="page"] { color: var(--nav-text); background: var(--nav-hover); border-color: rgb(255 255 255 / 10%); font-weight: 600; }
+  .nav-link small { display: block; margin-top: 3px; font-size: 12px; font-weight: 400; color: var(--nav-muted); }
+  .nav-count { display: inline-flex; justify-content: center; align-items: center; min-width: 22px; min-height: 22px; padding: 1px 5px; border-radius: 5px; background: rgb(255 255 255 / 14%); color: var(--nav-text); font-size: 12px; font-weight: 600; }
+  .sidebar-footer { display: grid; gap: 12px; margin-top: auto; padding: 18px 12px 0; color: var(--nav-muted); font-size: 13px; }
+  .sidebar-footer strong { color: var(--nav-text); }
+  .sidebar-footer .button { color: var(--nav-text); background: transparent; border-color: rgb(255 255 255 / 30%); min-height: 36px; padding: 7px 10px; font-size: 12px; }
+  .sidebar-footer .button:hover { background: var(--nav-hover); }
+  .sync { font-size: 11px; }
+
+  .main { width: 100%; max-width: 1280px; margin-inline: auto; padding: 32px 36px 48px; min-width: 0; }
+  .topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 22px; flex-wrap: wrap; }
+  .page-title { margin: 0 0 6px; font-size: clamp(23px, 2vw, 29px); line-height: 1.25; }
+  .subtitle { margin: 0; color: var(--muted); font-size: 14px; }
+  .meta { color: var(--muted); font-size: 12px; line-height: 1.5; }
+  .row { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; min-width: 0; }
+  .row.between { justify-content: space-between; }
+  .stack { display: grid; gap: 18px; min-width: 0; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; padding: 9px 14px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--surface); color: var(--text); text-decoration: none; font-size: 14px; font-weight: 500; line-height: 1.4; transition: background-color .12s ease, border-color .12s ease; }
+  .button:hover:not(:disabled) { background: var(--surface-soft); border-color: var(--muted); }
+  .button.primary { border-color: var(--accent); background: var(--accent); color: var(--accent-text); }
+  .button.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .button.quiet { border-color: transparent; background: transparent; color: var(--accent); }
+  .button.quiet:hover:not(:disabled) { background: var(--selected); border-color: transparent; }
+  .button.small { min-height: 36px; padding: 7px 10px; font-size: 13px; }
+  .panel { padding: 24px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); min-width: 0; }
+  .section-title { margin: 0 0 12px; font-size: 16px; line-height: 1.4; font-weight: 600; }
+  .field { display: grid; gap: 6px; min-width: 0; font-size: 14px; font-weight: 500; }
+  input, select, textarea { width: 100%; min-width: 0; min-height: 42px; padding: 9px 11px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--surface); color: var(--text); font-size: 15px; }
+  textarea { display: block; min-height: 96px; resize: vertical; }
+  input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; min-height: 18px; margin: 0; padding: 0; flex: none; accent-color: var(--accent); }
+  [aria-invalid="true"] { border-color: var(--danger); }
+  .badge { display: inline-flex; align-items: center; gap: 4px; width: fit-content; padding: 3px 8px; border-radius: 5px; background: var(--selected); color: var(--accent); font-size: 12px; font-weight: 600; }
+  .badge.blocked { background: var(--warning-bg); color: var(--warning-text); }
+  .badge.closed { background: var(--success-bg); color: var(--success-text); }
+  .badge.neutral { background: var(--surface-soft); color: var(--muted); border: 1px solid var(--line); }
+  .notice { margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--selected-line); border-radius: 6px; background: var(--selected); font-size: 14px; }
+  .notice.error { border-color: var(--danger); background: var(--danger-bg); color: var(--danger); }
+  .notice.warn { border-color: #e2b66a; background: var(--warning-bg); color: var(--warning-text); }
+  .toast { position: fixed; right: 24px; bottom: 24px; z-index: 100; max-width: min(420px, calc(100vw - 48px)); padding: 14px 18px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); box-shadow: var(--shadow); font-size: 14px; animation: rise .2s ease-out both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+  /* Panoramica */
+  .metric-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin: 18px 0; }
+  .metric-card { display: grid; gap: 5px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); text-align: left; }
+  .metric-card strong { font-size: 28px; line-height: 1.2; }
+  .metric-card span { font-size: 13px; color: var(--muted); }
+  .metric-card:hover { border-color: var(--selected-line); background: var(--selected); }
+  .metric-card.urgent strong { color: var(--danger); }
+  .overview-columns { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+  .overview-ticket { display: grid; gap: 7px; padding: 14px 0; border: 0; border-bottom: 1px solid var(--line); color: var(--text); background: none; text-align: left; width: 100%; font-size: 14px; }
+  .overview-ticket:hover strong { color: var(--accent); }
+  .week-metrics { display: flex; flex-wrap: wrap; gap: 12px; }
+  .week-metrics span { padding: 8px 11px; background: var(--surface-soft); border-radius: 6px; font-size: 13px; }
+  .week-metrics strong { font-size: 20px; margin-right: 4px; }
+  .report-text { width: 100%; min-height: 220px; white-space: pre-wrap; padding: 16px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--surface-soft); font-family: ui-monospace, Consolas, monospace; font-size: 13px; line-height: 1.55; margin: 0; }
+  summary { cursor: pointer; font-size: 14px; font-weight: 500; }
+  details[open] > summary { margin-bottom: 12px; }
+
+  /* Coda */
+  .toolbar { display: flex; align-items: flex-end; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+  .toolbar > .field { flex: 1 1 150px; }
+  .toolbar > .field:first-child { flex: 2 1 260px; }
+  .split { display: grid; grid-template-columns: minmax(270px, 330px) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .ticket-list { display: grid; gap: 10px; }
+  .ticket-row { display: grid; gap: 9px; width: 100%; padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); text-align: left; transition: background-color .12s ease, border-color .12s ease; }
+  .ticket-row:hover { border-color: var(--selected-line); background: var(--surface-soft); }
+  .ticket-row[aria-pressed="true"] { border-color: var(--selected-line); background: var(--selected); box-shadow: inset 3px 0 0 var(--accent); }
+  .ticket-row.has-unread { border-left: 3px solid var(--accent); }
+  .ticket-title { font-size: 15px; line-height: 1.4; font-weight: 600; }
+  .detail-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 14px; }
+  .detail-header { display: grid; gap: 6px; }
+  .detail-header h2 { margin: 0; font-size: 22px; line-height: 1.3; }
+  .view-switch { display: inline-flex; flex-shrink: 0; border: 1px solid var(--line-strong); border-radius: 6px; overflow: hidden; }
+  .view-switch .button { border: 0; border-radius: 0; min-height: 34px; padding: 7px 10px; font-size: 12px; }
+  .view-switch .button[aria-pressed="true"] { background: var(--selected); color: var(--accent); }
+  .ticket-actions { margin: 12px 0; }
+  .quick-action { padding: 16px; border: 1px solid var(--selected-line); border-radius: 8px; background: var(--surface-soft); margin-bottom: 14px; animation: rise .18s ease-out both; }
+  .conversation { display: grid; gap: 10px; max-height: 300px; overflow-y: auto; padding: 2px 7px 2px 2px; margin-bottom: 14px; }
+  .message { padding: 11px 13px; border-radius: 7px; background: var(--surface-soft); border: 1px solid var(--line); font-size: 14px; }
+  .message p { margin: 5px 0 0; white-space: pre-wrap; }
+  .message.my-message { background: var(--selected); margin-left: 24px; }
+  .message.internal-note { background: var(--internal-bg); border-style: dashed; }
+  .message.event { background: none; border: 0; border-left: 2px solid var(--line); border-radius: 0; padding: 4px 0 4px 12px; color: var(--muted); font-size: 13px; }
+  .reply-form { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .reply-form textarea { min-height: 70px; }
+  .reply-actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .check { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; font-weight: 400; cursor: pointer; }
+  .timeline { margin: 0; padding: 0; list-style: none; }
+  .timeline li { padding: 6px 0 6px 14px; border-left: 2px solid var(--line); font-size: 13px; }
+  .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 18px; margin: 8px 0 16px; font-size: 13px; }
+  .facts dt { color: var(--muted); font-size: 12px; }
+  .facts dd { margin: 0; font-weight: 500; }
+
+  /* Consulenti */
+  .workflow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 0; margin: 0 0 22px; list-style: none; }
+  .workflow li { display: flex; align-items: flex-start; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--muted); }
+  .workflow li > span { display: flex; align-items: center; justify-content: center; flex: 0 0 26px; height: 26px; border-radius: 50%; background: var(--surface-soft); font-size: 13px; }
+  .workflow strong { font-size: 14px; font-weight: 500; }
+  .workflow small { display: block; margin-top: 3px; font-size: 12px; }
+  .workflow [aria-current="step"] { border-color: var(--selected-line); background: var(--selected); color: var(--accent); }
+  .workflow [aria-current="step"] > span { background: var(--accent); color: var(--accent-text); }
+  .workflow .done > span { background: var(--success-bg); color: var(--success-text); }
+  .report-item { display: flex; align-items: flex-start; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--line); }
+  .report-item:last-child { border-bottom: 0; }
+  .report-item > input { margin-top: 4px; }
+  .report-item .ticket-title { display: block; margin-bottom: 4px; }
+
+  /* Notifiche */
+  .notification-item { display: flex; align-items: center; gap: 13px; padding: 14px 12px; color: var(--text); border: 0; border-bottom: 1px solid var(--line); border-radius: 5px; font-size: 14px; background: none; width: 100%; text-align: left; }
+  .notification-item:last-child { border-bottom: 0; }
+  .notification-item > span:nth-child(2) { flex: 1; }
+  .notification-item small { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
+  .notification-item.unread { background: var(--selected); }
+  .notification-dot { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: var(--line-strong); }
+  .notification-item.unread .notification-dot { background: var(--accent); }
+  .form-panel { max-width: 800px; }
+  fieldset { margin: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 6px; }
+  legend { padding: 0 5px; font-size: 14px; }
+
+  @media (max-width: 1100px) { .main { padding: 28px 24px 40px; } .split { grid-template-columns: minmax(240px, 285px) minmax(0, 1fr); gap: 16px; } .metric-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .overview-columns { grid-template-columns: 1fr; } .facts { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 860px) { .shell { grid-template-columns: 1fr; } .sidebar { position: relative; height: auto; } .nav-items { grid-template-columns: repeat(2, minmax(0, 1fr)); } .split { grid-template-columns: 1fr; } .workflow { grid-template-columns: 1fr; } .grid-2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="demo-bar"><a href="../../projects/office-helpdesk.html">← Case study</a><span>Interactive demo · people, requests and devices are made up · neutral colours · the real app runs on an office PC and is in Italian</span></div>
+
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand">Office<small>Internal requests</small></div>
+    <nav aria-label="Main navigation" id="nav"></nav>
+    <div class="sidebar-footer">
+      <span class="sync" id="sync" aria-live="polite">Updated a few seconds ago</span>
+      <div><strong>Demo IT handler</strong><br><span>IT · facilities read-only</span></div>
+      <div class="row"><button class="button" id="theme">Dark theme</button><button class="button" disabled title="Disabled in the demo">Sign out</button></div>
+    </div>
+  </aside>
+  <main class="main" id="main" tabindex="-1"></main>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const ME = 'Demo IT handler';
+const IMPACT = { blocked: "I'm blocked", slow: "I'm slowed down", ok: 'I can keep working' };
+const STATUS = { new: 'To assess', working: 'In progress', waiting: 'Waiting', closed: 'Closed' };
+const WAITING = { requester: 'the requester', consultant: 'the external consultant', supplier: 'the supplier', colleague: 'another colleague' };
+
+// Dati inventati
+let seq = 43;
+const tickets = [
+  { id: 'IT-0042', title: "2nd floor printer doesn't print", author: 'Anna Campione', where: 'Printer PR-02', impact: 'blocked', status: 'new', unread: 1, updated: '10 min ago', category: 'Printers',
+    messages: [{ who: 'Anna Campione', body: 'Jobs stay in the queue and nothing comes out. I need to print the contracts for this afternoon.', at: 'today 09:12' }] },
+  { id: 'IT-0040', title: 'Shared folder slow from the meeting room PC', author: 'Marco Prova', where: 'PC MR-01', impact: 'slow', status: 'working', unread: 1, updated: '1 h ago', category: 'Network',
+    messages: [{ who: 'Marco Prova', body: 'Opening files from the shared folder takes almost a minute.', at: 'yesterday 16:40' },
+      { who: ME, body: 'Other PCs open the same files in a few seconds. Likely the network card driver: to ask the consultants.', at: 'today 08:55', internal: true },
+      { who: 'Marco Prova', body: 'Today it is the same. If needed I can leave the PC on tonight.', at: 'today 09:40' }] },
+  { id: 'IT-0038', title: 'Laptop charger replacement', author: 'Luca Inventato', where: 'Laptop LT-07', impact: 'ok', status: 'waiting', waitingFor: 'supplier', waitingNote: 'new charger ordered, delivery expected Friday', stale: true, updated: '4 days ago', category: 'Hardware',
+    messages: [{ who: 'Luca Inventato', body: 'The charger only works if I hold the cable at an angle.', at: 'Mon 10:02' }, { event: 'Set to waiting on the supplier: new charger ordered, delivery expected Friday', at: 'Mon 11:30' }] },
+  { id: 'IT-0035', title: 'Firewall rule for the video call system', author: 'Sara Fittizia', where: 'Meeting room', impact: 'slow', status: 'waiting', waitingFor: 'consultant', waitingNote: 'rule to be applied on the firewall', updated: '2 days ago', category: 'Network', sentBefore: true,
+    messages: [{ who: 'Sara Fittizia', body: 'Video calls drop after about ten minutes.', at: 'last week' }, { event: 'Included in batch #12 for the consultants', at: 'Tue 09:00' }] },
+  { id: 'IT-0031', title: 'New account for the intern', author: 'Giulio Esempio', where: '-', impact: 'ok', status: 'closed', outcome: 'Account created and tested together with the intern.', updated: '3 days ago', category: 'Accounts',
+    messages: [{ who: 'Giulio Esempio', body: 'The new intern starts on Monday.', at: 'last week' }, { event: 'Closed · outcome: Account created and tested together with the intern.', at: 'Wed 15:10' }] }
+];
+let notifications = [
+  { id: 1, text: 'Anna Campione opened <b>IT-0042</b> · impact: I\'m blocked', when: '10 minutes ago', unread: true, ticket: 'IT-0042' },
+  { id: 2, text: 'Marco Prova replied on <b>IT-0040</b>', when: '1 hour ago', unread: true, ticket: 'IT-0040' },
+  { id: 3, text: '<b>UF-0017</b> was moved to IT by the facilities handler', when: 'yesterday', unread: false, ticket: null }
+];
+let route = { view: 'overview' }, selected = 'IT-0042', mode = 'simple', quick = null, filter = { q: '', status: 'open', impact: '' };
+let batch = { step: 1, picked: new Set(['IT-0042', 'IT-0040']), text: '', sent: null, number: 13 };
+
+const NAV = [
+  ['Your space', [['overview', 'Overview', 'Status and weekly summary'], ['notifications', 'Notifications', 'New requests and replies'], ['new', 'Open a request', 'Report or log an intervention']]],
+  ['To handle', [['it', 'IT queue', "Everyone's requests"], ['reports', 'Requests to consultants', 'Prepare and track batches']]]
+];
+const open = t => t.status !== 'closed';
+const counts = () => ({ open: tickets.filter(open).length, blocked: tickets.filter(t => open(t) && t.impact === 'blocked').length, waiting: tickets.filter(t => t.status === 'waiting').length, stale: tickets.filter(t => open(t) && t.stale).length, unread: notifications.filter(n => n.unread).length });
+
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3600); }
+function badge(t) {
+  const s = t.status === 'waiting' ? `Waiting · ${WAITING[t.waitingFor]}` : STATUS[t.status];
+  return `<span class="badge ${t.status === 'closed' ? 'closed' : ''}">${esc(s)}</span>${t.impact === 'blocked' && open(t) ? `<span class="badge blocked">${IMPACT.blocked}</span>` : ''}`;
+}
+
+function renderNav() {
+  const c = counts();
+  const count = { notifications: c.unread, it: c.open };
+  $('#nav').innerHTML = NAV.map(([cap, items]) => `<div class="nav-group"><p class="nav-caption">${cap}</p><div class="nav-items">${items.map(([v, title, sub]) =>
+    `<button class="nav-link" data-view="${v}" ${route.view === v ? 'aria-current="page"' : ''}><span><span>${title}</span><small>${sub}</small></span>${count[v] ? `<span class="nav-count">${count[v]}</span>` : ''}</button>`).join('')}</div></div>`).join('');
+  $('#nav').querySelectorAll('[data-view]').forEach(b => b.onclick = () => go(b.dataset.view));
+}
+function go(view, extra = {}) { route = { view, ...extra }; quick = null; location.hash = view; render(); $('#main').focus({ preventScroll: true }); window.scrollTo(0, 0); }
+function topbar(title, sub, actions = '') { return `<div class="topbar"><div><h1 class="page-title">${title}</h1><p class="subtitle">${sub}</p></div><div class="row">${actions}</div></div>`; }
+
+// ---------- Panoramica ----------
+function overview() {
+  const c = counts();
+  const card = (v, label, f, cls = '') => `<button class="metric-card ${cls}" data-focus="${f}"><strong>${v}</strong><span>${label}</span></button>`;
+  const prio = tickets.filter(open).sort((a, b) => (b.unread ? 1 : 0) - (a.unread ? 1 : 0) || (b.impact === 'blocked') - (a.impact === 'blocked') || (b.stale ? 1 : 0) - (a.stale ? 1 : 0));
+  const summary = `IT SUPPORT · LAST 7 DAYS\nOpened: 9 · Closed: 7 · Still waiting: ${c.waiting}\nSent to consultants: 2 · Reopened: 0\n\nSTUCK FOR 72 HOURS OR MORE\n${tickets.filter(t => open(t) && t.stale).map(t => `- ${t.id} · ${t.title} (waiting on ${WAITING[t.waitingFor] || '-'})`).join('\n') || '- none'}\n\nBLOCKING\n${tickets.filter(t => open(t) && t.impact === 'blocked').map(t => `- ${t.id} · ${t.title}`).join('\n') || '- none'}`;
+  return topbar('Overview', 'Your requests and the queues you handle, in one place.', `<button class="button" id="refresh">Refresh</button><button class="button primary" data-goto="new">Open a request</button>`) + `
+    <p class="meta">Updated today at 10:24.</p>
+    <section class="metric-grid" aria-label="Current status">${card(c.open, 'Open', 'open')}${card(c.blocked, 'Blocking', 'blocked', 'urgent')}${card(c.waiting, 'Waiting', 'waiting')}${card(c.stale, 'Stuck for 3 days', 'stale')}${card(c.unread, 'Unread notices', 'notifications')}</section>
+    <div class="overview-columns">
+      <section class="panel"><div class="row between"><h2 class="section-title">To follow</h2><span class="meta">First 8 open requests</span></div>
+        ${prio.map(t => `<button class="overview-ticket" data-ticket="${t.id}"><div><strong>${t.id} · ${esc(t.title)}</strong><span class="meta" style="display:block;margin-top:4px">${esc(t.author)} · ${t.updated}</span></div><span class="row">${badge(t)}${t.unread ? '<span class="badge">New</span>' : ''}${t.stale ? '<span class="badge neutral">Stuck for 3 days</span>' : ''}</span></button>`).join('')}
+        <div class="row" style="margin-top:16px;font-size:13px"><a href="#it" data-goto="it">IT queue →</a></div></section>
+      <section class="panel stack"><div><h2 class="section-title">Last 7 days</h2><p class="meta" style="margin:0">Mon 4 — Fri 8 January 2027</p></div>
+        <div class="week-metrics"><span><strong>9</strong> new</span><span><strong>7</strong> closed</span><span><strong>${c.waiting}</strong> still waiting</span></div>
+        <p class="meta" style="margin:0">“Closed” counts closures in the period that were not reopened. “Stuck” means no update for at least 72 hours. Computed from the data and the event history, no AI: the same data always gives the same summary.</p>
+        <button class="button" data-goto="reports">Prepare requests to the consultants →</button>
+        <div class="row"><button class="button small" data-say="Summary copied to the clipboard.">Copy summary</button><button class="button small" data-say="IT-summary-7-days.txt is downloading (demo).">Download TXT</button><button class="button small" data-say="CSV exported. Internal notes are never included.">Export CSV</button></div>
+        <details><summary>Read the summary</summary><pre class="report-text">${esc(summary)}</pre></details></section>
+    </div>`;
+}
+
+// ---------- Coda IT ----------
+function matches(t) {
+  const f = filter;
+  if (f.status === 'open' && !open(t)) return false;
+  if (['waiting', 'closed'].includes(f.status) && t.status !== f.status) return false;
+  if (f.status === 'stale' && !(open(t) && t.stale)) return false;
+  if (f.impact && t.impact !== f.impact) return false;
+  if (f.q && !(t.id + ' ' + t.title + ' ' + t.author + ' ' + t.where).toLowerCase().includes(f.q.toLowerCase())) return false;
+  return true;
+}
+function queue() {
+  const list = tickets.filter(matches);
+  if (!list.some(t => t.id === selected) && list[0]) selected = list[0].id;
+  const t = tickets.find(x => x.id === selected);
+  return topbar('IT queue', "Everyone's requests. Waiting and closing always need a reason.", `<button class="button primary" data-goto="new">Open a request</button>`) + `
+    <div class="toolbar">
+      <label class="field">Search<input type="search" id="f-q" value="${esc(filter.q)}" placeholder="Number, title, person or device"></label>
+      <label class="field">Status<select id="f-status">${[['open', 'Open'], ['all', 'All'], ['waiting', 'Waiting'], ['stale', 'Stuck for 3 days'], ['closed', 'Closed']].map(([v, l]) => `<option value="${v}" ${filter.status === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label class="field">Impact<select id="f-impact"><option value="">Any</option>${Object.entries(IMPACT).map(([v, l]) => `<option value="${v}" ${filter.impact === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    </div>
+    <p class="meta" style="margin:0 0 14px"><strong style="color:var(--text)">${list.length}</strong> requests in this view · ${counts().blocked} blocking</p>
+    <div class="split"><div class="ticket-list">${list.map(x => `<button class="ticket-row ${x.unread ? 'has-unread' : ''}" data-select="${x.id}" aria-pressed="${x.id === selected}"><span class="meta">${x.id} · ${esc(x.where)} · ${x.updated}</span><span class="ticket-title">${esc(x.title)}</span><span class="row">${badge(x)}</span></button>`).join('') || '<div class="panel meta" style="text-align:center">No requests in this view.</div>'}</div>
+    <section class="panel" id="detail" aria-live="polite">${t && list.length ? detail(t) : '<p class="meta" style="text-align:center;margin:30px 0">Pick a request from the list.</p>'}</section></div>`;
+}
+function detail(t) {
+  const conv = t.messages.slice(1).map(m => m.event ? `<div class="message event">${esc(m.event)} <span class="meta">· ${m.at}</span></div>` :
+    `<article class="message ${m.who === ME ? 'my-message' : ''} ${m.internal ? 'internal-note' : ''}"><div class="meta">${esc(m.who)} · ${m.at}${m.internal ? ' · Internal note' : ''}</div><p>${esc(m.body)}</p></article>`).join('');
+  const actions = open(t) ? `<div class="row ticket-actions">${t.status !== 'working' ? '<button class="button primary" data-act="take">Take it</button>' : ''}<button class="button" data-act="wait">Set waiting</button><button class="button" data-act="close">Close</button></div>`
+    : `<div class="row ticket-actions"><button class="button" data-act="reopen">Reopen</button></div>`;
+  return `<div class="detail-heading"><div class="detail-header"><span class="meta">${t.id} · IT · ${esc(t.category)}</span><h2>${esc(t.title)}</h2><span class="meta">${esc(t.author)} · ${esc(t.where)} · ${t.updated}</span></div>
+    <div class="view-switch" role="group" aria-label="Ticket view"><button class="button" data-mode="simple" aria-pressed="${mode === 'simple'}">Simple</button><button class="button" data-mode="full" aria-pressed="${mode === 'full'}">Full</button></div></div>
+    <div class="row">${badge(t)}${t.impact === 'blocked' && open(t) ? '' : `<span class="badge neutral">${IMPACT[t.impact]}</span>`}</div>
+    ${actions}${quickForm(t)}
+    ${t.status === 'waiting' ? `<p class="notice">Waiting on ${WAITING[t.waitingFor]}: ${esc(t.waitingNote)}</p>` : ''}
+    ${t.status === 'closed' ? `<p class="notice" style="border-color:var(--success-text);background:var(--success-bg);color:var(--success-text)">Outcome the requester reads: ${esc(t.outcome)}</p>` : ''}
+    ${mode === 'full' ? `<dl class="facts"><div><dt>Category</dt><dd>${esc(t.category)}</dd></div><div><dt>Device or place</dt><dd>${esc(t.where)}</dd></div><div><dt>Area</dt><dd>IT (can be moved to facilities)</dd></div></dl>` : ''}
+    <h3 class="section-title">Request and messages</h3>
+    <div class="conversation" tabindex="0" aria-label="Ticket conversation"><article class="message"><div class="meta">${esc(t.author)} · opening request</div><p>${esc(t.messages[0].body)}</p></article>${conv}</div>
+    <form class="reply-form" id="reply"><label class="field" for="reply-text">Reply</label><textarea id="reply-text" placeholder="Write to ${esc(t.author.split(' ')[0])}, or a note for the IT handlers"></textarea>
+      <div class="reply-actions"><label class="check"><input type="checkbox" id="internal"><span>Internal note <span class="meta">· only IT handlers see it</span></span></label><button class="button primary" type="submit">Send</button></div></form>`;
+}
+function quickForm(t) {
+  if (!quick) return '';
+  if (quick.kind === 'wait') return `<form class="quick-action stack" id="quick"><strong>Set waiting</strong><div class="grid-2"><label class="field">Waiting on<select id="q-who" ${quick.err && !quick.who ? 'aria-invalid="true"' : ''}><option value="">Choose…</option>${Object.entries(WAITING).map(([v, l]) => `<option value="${v}" ${quick.who === v ? 'selected' : ''}>${l[0].toUpperCase() + l.slice(1)}</option>`).join('')}</select></label>
+    <label class="field">What is missing?<input id="q-note" value="${esc(quick.note || '')}" placeholder="e.g. the spare part is on order" ${quick.err && !quick.note ? 'aria-invalid="true"' : ''}></label></div>
+    ${quick.err ? `<p class="notice error" style="margin:0">${quick.err}</p>` : ''}<div class="row"><button class="button primary" type="submit">Save</button><button class="button quiet" type="button" data-act="cancel">Cancel</button></div></form>`;
+  const label = quick.kind === 'close' ? 'How was it solved?' : 'Why are you reopening it?';
+  return `<form class="quick-action stack" id="quick"><label class="field">${label}<textarea id="q-text" placeholder="${quick.kind === 'close' ? 'A short description of the outcome. The requester will read it.' : 'The reason stays in the history.'}" ${quick.err ? 'aria-invalid="true"' : ''}>${esc(quick.text || '')}</textarea></label>
+    ${quick.err ? `<p class="notice error" style="margin:0">${quick.err}</p>` : ''}<div class="row"><button class="button primary" type="submit">${quick.kind === 'close' ? 'Close the request' : 'Reopen'}</button><button class="button quiet" type="button" data-act="cancel">Cancel</button></div></form>`;
+}
+
+// ---------- Consulenti ----------
+function reports() {
+  const candidates = tickets.filter(t => open(t) && t.category !== 'Accounts' && t.waitingFor !== 'supplier');
+  const step = batch.sent ? 3 : batch.text ? 2 : 1;
+  const wf = [['Select', 'Choose the external interventions'], ['Check and copy', 'Send the text from Outlook'], ['Register the sending', 'Follow the consultant’s replies']];
+  return topbar('Requests to the consultants', 'One email a week with everything the external IT consultants need to do, plus the reminders.') + `
+    <ol class="workflow" aria-label="How to send the requests">${wf.map(([a, b], i) => `<li ${step === i + 1 ? 'aria-current="step"' : ''} class="${step > i + 1 ? 'done' : ''}"><span>${step > i + 1 ? '✓' : i + 1}</span><div><strong>${a}</strong><small>${b}</small></div></li>`).join('')}</ol>
+    <div class="split" style="grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)">
+      <section class="panel"><h2 class="section-title">Open requests for the consultants</h2>
+        ${candidates.map(t => `<label class="report-item"><input type="checkbox" data-pick="${t.id}" ${batch.picked.has(t.id) ? 'checked' : ''} ${batch.sent ? 'disabled' : ''}><span><span class="ticket-title">${t.id} · ${esc(t.title)}</span><span class="row">${t.sentBefore ? '<span class="badge neutral">Already sent · reminder</span>' : '<span class="badge">New for the consultants</span>'}${t.impact === 'blocked' ? `<span class="badge blocked">${IMPACT.blocked}</span>` : ''}</span></span></label>`).join('')}
+        <div class="row" style="margin-top:14px"><button class="button primary" id="preview" ${batch.sent ? 'disabled' : ''}>Prepare the text</button></div>
+        <p class="meta" style="margin:10px 0 0">Preparing the text never marks anything as sent.</p></section>
+      <section class="panel stack"><h2 class="section-title" style="margin:0">Email text</h2>
+        ${batch.text ? `<pre class="report-text" aria-label="Text to copy into Outlook">${esc(batch.text)}</pre><div class="row"><button class="button" data-say="Text copied. Paste it into a new Outlook email.">Copy text</button></div>` : '<p class="meta">Select the requests and press “Prepare the text”.</p>'}
+        ${batch.text ? (batch.sent ? `<p class="notice" style="margin:0">Sending registered on ${esc(batch.sent.date)}${batch.sent.ref ? ' · ' + esc(batch.sent.ref) : ''}. The requests now wait on the consultant. <button class="button small" id="register-again">Register again</button></p>`
+          : `<hr style="border:0;border-top:1px solid var(--line);margin:4px 0"><h3 class="section-title" style="margin:0">After sending it from Outlook</h3><form id="sent-form" class="stack"><div class="grid-2"><label class="field">Date sent<input type="date" id="sent-date" value="2027-01-11"></label><label class="field">Reference (optional)<input id="sent-ref" placeholder="e.g. email subject"></label></div><button class="button primary" type="submit">Register the sending</button></form>`) : ''}
+      </section></div>`;
+}
+function buildText() {
+  const ids = [...batch.picked].filter(id => tickets.find(t => t.id === id && open(t)));
+  const pick = id => tickets.find(t => t.id === id);
+  const fresh = ids.filter(id => !pick(id).sentBefore), follow = ids.filter(id => pick(id).sentBefore);
+  let s = 'Good morning,\nhere are this week’s requests for the office.\n\n';
+  if (fresh.length) s += 'NEW REQUESTS\n' + fresh.map(id => `- ${id} · ${pick(id).title} (${pick(id).where})${pick(id).impact === 'blocked' ? ' · URGENT: a colleague is blocked' : ''}`).join('\n') + '\n\n';
+  if (follow.length) s += 'REMINDERS\n' + follow.map(id => `- ${id} · ${pick(id).title}: still open on our side, can you give us a date?`).join('\n') + '\n\n';
+  return s + 'Thank you,\nIT handler';
+}
+
+// ---------- Notifiche e nuova richiesta ----------
+function notificationsView() {
+  return topbar('Notifications', 'Stored per account. You are never notified of your own actions.', `<button class="button" id="readall">Mark all as read</button>`) + `
+    <section class="panel" style="max-width:760px;padding:12px">${notifications.map(n => `<button class="notification-item ${n.unread ? 'unread' : ''}" data-noti="${n.id}"><span class="notification-dot"></span><span>${n.text}<small>${n.when}</small></span>${n.unread ? '<span class="badge">New</span>' : ''}</button>`).join('')}</section>
+    <p class="meta" style="margin-top:12px">While the tab is visible the app checks every 20 seconds and keeps your reply draft.</p>`;
+}
+function newView() {
+  return topbar('Open a request', 'Say what is wrong and how much it stops you. The right handler gets notified.') + `
+    <form class="panel form-panel stack" id="new-form">
+      <div class="grid-2"><label class="field">Area<select id="n-area"><option value="it">IT</option><option value="fac">Office and facilities</option></select></label><label class="field">Device or place<input id="n-where" placeholder="e.g. PC MR-01, kitchen"></label></div>
+      <label class="field">What is the problem?<input id="n-title" maxlength="120" placeholder="A short title"></label>
+      <fieldset><legend>How much does it stop you?</legend><div class="stack" style="gap:8px">${Object.entries(IMPACT).map(([v, l], i) => `<label class="check"><input type="radio" name="impact" value="${v}" ${i === 1 ? 'checked' : ''}>${l}</label>`).join('')}</div></fieldset>
+      <label class="field">Details<textarea id="n-desc" placeholder="What happens, since when, what you already tried"></textarea></label>
+      <div class="row"><button class="button primary" type="submit">Send the request</button><span class="meta">Attachments up to 10 MB are checked by content, not by name (disabled in the demo).</span></div>
+      <div id="n-err"></div></form>`;
+}
+
+// ---------- Render e azioni ----------
+function render() {
+  renderNav();
+  const v = route.view;
+  $('#main').innerHTML = v === 'it' ? queue() : v === 'reports' ? reports() : v === 'notifications' ? notificationsView() : v === 'new' ? newView() : overview();
+  bind();
+}
+function bind() {
+  const m = $('#main'); const on = (s, e, f) => { const el = m.querySelector(s); if (el) el.addEventListener(e, f); };
+  m.querySelectorAll('[data-goto]').forEach(b => b.onclick = e => { e.preventDefault(); go(b.dataset.goto); });
+  m.querySelectorAll('[data-say]').forEach(b => b.onclick = () => toast(b.dataset.say));
+  m.querySelectorAll('[data-focus]').forEach(b => b.onclick = () => { const f = b.dataset.focus; if (f === 'notifications') return go('notifications'); filter = { q: '', status: f === 'blocked' ? 'open' : f, impact: f === 'blocked' ? 'blocked' : '' }; go('it'); });
+  m.querySelectorAll('[data-ticket]').forEach(b => b.onclick = () => { selected = b.dataset.ticket; filter = { q: '', status: 'open', impact: '' }; go('it'); });
+  on('#refresh', 'click', () => toast('Overview refreshed.'));
+  on('#f-q', 'input', e => { filter.q = e.target.value; render(); const q = $('#f-q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); });
+  on('#f-status', 'change', e => { filter.status = e.target.value; render(); });
+  on('#f-impact', 'change', e => { filter.impact = e.target.value; render(); });
+  m.querySelectorAll('[data-select]').forEach(b => b.onclick = () => { selected = b.dataset.select; quick = null; const t = tickets.find(x => x.id === selected); if (t.unread) { t.unread = 0; notifications.forEach(n => { if (n.ticket === t.id) n.unread = false; }); } render(); });
+  m.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { mode = b.dataset.mode; render(); });
+  const t = tickets.find(x => x.id === selected);
+  m.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
+    const a = b.dataset.act;
+    if (a === 'take') { t.status = 'working'; t.messages.push({ event: 'Taken in charge by ' + ME, at: 'now' }); t.updated = 'now'; quick = null; render(); toast('You are now handling it. The requester sees it.'); return; }
+    if (a === 'cancel') { quick = null; render(); return; }
+    quick = { kind: a }; render(); ($('#q-who') || $('#q-text'))?.focus();
+  });
+  on('#quick', 'submit', e => {
+    e.preventDefault();
+    if (quick.kind === 'wait') {
+      quick.who = $('#q-who').value; quick.note = $('#q-note').value.trim();
+      if (!quick.who || !quick.note) { quick.err = '“Waiting” needs who you are waiting on and what is missing.'; render(); return; }
+      Object.assign(t, { status: 'waiting', waitingFor: quick.who, waitingNote: quick.note, stale: false, updated: 'now' });
+      t.messages.push({ event: `Set to waiting on ${WAITING[quick.who]}: ${quick.note}`, at: 'now' }); quick = null; render(); toast('Saved. The requester sees what the request is waiting for.'); return;
+    }
+    const text = $('#q-text').value.trim();
+    if (!text) { quick.text = ''; quick.err = quick.kind === 'close' ? 'Closing needs an outcome. The requester will read it.' : 'Reopening needs a reason.'; render(); return; }
+    if (quick.kind === 'close') { Object.assign(t, { status: 'closed', outcome: text, stale: false, updated: 'now' }); t.messages.push({ event: 'Closed · outcome: ' + text, at: 'now' }); toast('Closed. The requester gets the outcome.'); }
+    else { Object.assign(t, { status: 'working', updated: 'now' }); t.messages.push({ event: 'Reopened with the same number: ' + text, at: 'now' }); toast('Reopened with the same number.'); }
+    quick = null; if (filter.status === 'open' && t.status === 'closed') filter.status = 'all'; render();
+  });
+  on('#reply', 'submit', e => {
+    e.preventDefault(); const body = $('#reply-text').value.trim(); const internal = $('#internal').checked;
+    if (!body) { $('#reply-text').setAttribute('aria-invalid', 'true'); $('#reply-text').focus(); toast('Write something first.'); return; }
+    t.messages.push({ who: ME, body, at: 'now', internal }); t.updated = 'now'; render();
+    toast(internal ? 'Internal note saved. The requester is not notified.' : 'Reply sent. The requester gets an in-app notification.');
+  });
+  m.querySelectorAll('[data-pick]').forEach(c => c.onchange = () => { c.checked ? batch.picked.add(c.dataset.pick) : batch.picked.delete(c.dataset.pick); batch.text = ''; render(); });
+  on('#preview', 'click', () => { if (![...batch.picked].length) { toast('Pick at least one request.'); return; } batch.text = buildText(); render(); toast('Text ready. Nothing is marked as sent yet.'); });
+  on('#sent-form', 'submit', e => {
+    e.preventDefault(); const d = $('#sent-date').value; const ref = $('#sent-ref').value.trim();
+    batch.sent = { date: new Date(d + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }), ref };
+    [...batch.picked].forEach(id => { const x = tickets.find(t => t.id === id); if (x && open(x)) { Object.assign(x, { status: 'waiting', waitingFor: 'consultant', waitingNote: 'sent in batch #' + batch.number, sentBefore: true }); x.messages.push({ event: 'Included in batch #' + batch.number + ' for the consultants', at: 'now' }); } });
+    render(); toast(`Batch #${batch.number} registered.`);
+  });
+  on('#register-again', 'click', () => toast(`Batch #${batch.number} is already registered: nothing changes. The operation is idempotent.`));
+  on('#readall', 'click', () => { notifications.forEach(n => n.unread = false); render(); });
+  m.querySelectorAll('[data-noti]').forEach(b => b.onclick = () => { const n = notifications.find(x => x.id === +b.dataset.noti); n.unread = false; if (n.ticket) { selected = n.ticket; filter = { q: '', status: 'all', impact: '' }; go('it'); } else render(); });
+  on('#new-form', 'submit', e => {
+    e.preventDefault(); const title = $('#n-title').value.trim(), desc = $('#n-desc').value.trim();
+    if (!title || !desc) { $('#n-err').innerHTML = '<p class="notice error" style="margin:0">Write a title and the details: the handler needs both.</p>'; return; }
+    const area = $('#n-area').value, id = (area === 'it' ? 'IT-' : 'UF-') + String(seq++).padStart(4, '0');
+    if (area === 'it') { tickets.unshift({ id, title, author: ME, where: $('#n-where').value.trim() || '-', impact: m.querySelector('[name=impact]:checked').value, status: 'new', updated: 'now', category: 'General', messages: [{ who: ME, body: desc, at: 'now' }] }); selected = id; filter = { q: '', status: 'open', impact: '' }; go('it'); }
+    else { $('#n-err').innerHTML = `<p class="notice" style="margin:0">${id} sent to the facilities handler. In the demo you only manage the IT queue.</p>`; return; }
+    toast(`${id} opened. The IT handler is notified.`);
+  });
+}
+
+// Tema chiaro e scuro, come nell'app vera
+$('#theme').onclick = () => { const dark = document.documentElement.dataset.theme !== 'dark'; document.documentElement.dataset.theme = dark ? 'dark' : 'light'; $('#theme').textContent = dark ? 'Light theme' : 'Dark theme'; };
+let ago = 0; setInterval(() => { ago = (ago + 20) % 60; $('#sync').textContent = ago ? `Updated ${ago} seconds ago` : 'Updated a few seconds ago'; }, 20000);
+
+// Link diretti: #overview #it #reports #notifications #new · ?theme=dark per gli screenshot
+const start = location.hash.slice(1);
+if (['it', 'reports', 'notifications', 'new'].includes(start)) route.view = start;
+if (new URLSearchParams(location.search).get('theme') === 'dark') $('#theme').click();
+render();
+</script>
+</body>
+</html>

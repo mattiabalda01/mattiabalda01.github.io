@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local AI Workbench (Harness Studio) - case study</title>
+<meta name="description" content="A local console to try and compare LLMs on the same files: local models, rented GPUs on RunPod and cloud APIs, with tools for controlled app checks and cost guards.">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap"><a class="brand" href="../index.html">Mattia Baldassarre</a><nav class="nav"><a href="../index.html#projects">Projects</a><a href="../index.html#experience">Experience</a><a href="../index.html#contact">Contact</a></nav></div></header>
+
+<main class="wrap case">
+  <p class="eyebrow">Personal project · December 2026</p>
+  <h1>Local AI Workbench <span style="color:var(--muted);font-weight:600">(Harness Studio)</span></h1>
+  <p class="lead">A console that runs on my own PC to try language models side by side: a local model, a model on a rented GPU or a cloud API, all with the same files and the same tools. A model can also run controlled checks on a web app, inside Docker and an isolated browser, and every result is kept.</p>
+  <p class="meta"><span>Role: sole author (with an AI coding agent)</span><span>Status: working personal prototype</span><span>Code: private for now</span></p>
+  <div class="btns"><a class="btn primary" href="../demos/local-ai-workbench/">Open the interactive demo →</a></div>
+  <p class="it" style="margin-top:22px"><strong>In italiano:</strong> console locale per provare e confrontare modelli di IA. Lo stesso modello può girare sul PC, su una GPU a noleggio (RunPod) o in cloud, con gli stessi file e gli stessi strumenti. Il modello può anche fare verifiche controllate su un'app web, dentro Docker e un browser isolato. Ci sono controlli sui costi delle GPU. È un progetto personale.</p>
+
+  <div class="facts">
+    <div class="fact"><b>4</b><span>places a model can run, one interface</span></div>
+    <div class="fact"><b>23</b><span>tools the model can call</span></div>
+    <div class="fact"><b>26</b><span>API routes, no web framework</span></div>
+    <div class="fact"><b>~7,300</b><span>lines of JavaScript</span></div>
+  </div>
+
+  <div class="prose">
+    <h2>Why I built it</h2>
+    <p>I wanted to know, with evidence, which model is good enough for which job, and what it costs. Two things made that hard:</p>
+    <ul>
+      <li><b>Every option had its own tool.</b> A local model in LM Studio, a GPU rented by the hour and a cloud API each needed a different setup, so comparisons were never on the same files and the same prompts.</li>
+      <li><b>Small models are unreliable with tools.</b> They invent arguments, announce "I'll do it now" and then don't, or repeat the same call in a loop. A setup can look ready without being ready.</li>
+    </ul>
+    <p>So I built one console where the destination is a switch, the tools are the same, and every run leaves a record. I used it to have models check a private web app of mine: build, offline behaviour, security scans.</p>
+
+    <h2>What it does</h2>
+    <ul>
+      <li><b>Chat with four destinations:</b> a local model on loopback (LM Studio or Ollama), a RunPod pod running vLLM, RunPod Serverless, or an OpenAI-compatible cloud API. The reply shows model, time and tokens.</li>
+      <li><b>Files from Git:</b> up to 6 files and 40 KB per request, taken from the current commit, so you know exactly what the model saw.</li>
+      <li><b>GPU management with cost guards:</b> a live catalogue with memory, availability and hourly price; creating a vLLM pod from a Hugging Face model id; start and stop with confirmation.</li>
+      <li><b>About 23 tools for the model:</b>
+        <ul>
+          <li>reading files and Git history;</li>
+          <li>commands from a closed list, inside Docker;</li>
+          <li>browser and offline-app (PWA) checks;</li>
+          <li>a software bill of materials (CycloneDX) and a secret scan.</li>
+        </ul></li>
+      <li><b>Two-model review:</b> a cloud model asks the question, a small local model reads the code on the PC and returns evidence, and the cloud model writes the report.</li>
+      <li><b>Portable:</b> a Windows copy with Node included, and an encrypted key vault to move it to another PC.</li>
+    </ul>
+
+    <h2>Architecture</h2>
+    <div class="flow" aria-label="Architecture diagram">
+      <div class="node">Browser on 127.0.0.1<small>plain JS UI</small></div><span class="arrow">→</span>
+      <div class="node">Node.js server<small>26 API routes · no framework</small></div><span class="arrow">→</span>
+      <div class="node">Provider layer<small>one Chat Completions interface</small></div>
+    </div>
+    <div class="flow">
+      <div class="node">Local model<small>LM Studio / Ollama</small></div>
+      <div class="node">RunPod pod<small>vLLM</small></div>
+      <div class="node">RunPod Serverless</div>
+      <div class="node">Cloud API<small>OpenAI-compatible</small></div>
+    </div>
+    <div class="flow">
+      <div class="node">Model tools</div><span class="arrow">→</span>
+      <div class="node">Docker<small>source read-only · no network</small></div>
+      <div class="node">Isolated Chrome<small>Playwright MCP</small></div>
+      <div class="node">Git<small>current commit</small></div>
+      <div class="node">Local reviewer model</div><span class="arrow">→</span>
+      <div class="node">Results store<small>immutable · with TTL</small></div>
+    </div>
+
+    <h2>Technical choices I'm proud of</h2>
+    <ul>
+      <li><b>No surprise bills.</b> A pod is created only after explicit confirmation, and only if the confirmed price still matches the catalogue re-read at that moment; otherwise the server answers HTTP 409. The vLLM server token must be dedicated, at least 32 characters and different from the account key. Tensor parallelism matches the GPU count, and formats vLLM can't serve are refused.</li>
+      <li><b>Isolated checks.</b> The commit is copied into a Docker volume with no network. Only <code>npm ci</code> may download; the check then runs offline with <code>no-new-privileges</code> and no image pulls.</li>
+      <li><b>Two models, code stays home.</b> The cloud model delegates through one validated tool call. The local model reads the files on the PC, so the source code never leaves it.</li>
+      <li><b>Empty answers explained.</b> When a model returns nothing, the server tells apart a token limit, a provider filter and a reply that contains only reasoning.</li>
+      <li><b>Honest results:</b> results are immutable and expire after a set time (TTL). Any truncation is declared, and full streams over 8 MiB stay on disk.</li>
+      <li><b>Secrets:</b> the portable key vault uses scrypt and AES-256-GCM, with a passphrase of at least 12 characters.</li>
+      <li><b>Portability:</b> paths with spaces, bash or PowerShell depending on the system, a lock against double starts, and a nonce so it stops only its own process.</li>
+    </ul>
+
+    <h2>Tools and why I chose them</h2>
+    <ul>
+      <li><b>Node.js with the built-in HTTP server:</b> the MCP SDK and Playwright MCP are JavaScript, so Node keeps everything in one runtime. No framework means fewer dependencies in a tool that holds API keys.</li>
+      <li><b>The OpenAI-compatible Chat Completions format:</b> LM Studio, Ollama, vLLM and most cloud providers speak it, so one client covers four destinations.</li>
+      <li><b>vLLM on RunPod:</b> vLLM is the standard high-throughput server for open models, and RunPod rents GPUs by the hour, which is cheaper than buying one to test.</li>
+      <li><b>Model Context Protocol (MCP) and Playwright MCP:</b> a standard way to give a model tools, so the same browser tool works with any model.</li>
+      <li><b>Docker for checks:</b> the model can run real commands without touching my PC or the network.</li>
+      <li><b>Plain HTML, CSS and JavaScript UI, node:test:</b> nothing to build, nothing extra to install.</li>
+    </ul>
+
+    <h2>Honest limits</h2>
+    <ul>
+      <li>It's a personal prototype built in a few days; it hasn't been used by other people.</li>
+      <li>I haven't published speed or cost measurements (tokens per second, cost per run) yet.</li>
+      <li>In the latest version the GPU panel is hidden from the interface; the backend and its tests are still there.</li>
+      <li>Test coverage is light: 19 unit tests and 4 smoke scripts.</li>
+    </ul>
+
+    <h2>Stack</h2>
+    <div class="stack"><span>Node.js 24</span><span>node:http</span><span>Model Context Protocol SDK</span><span>Playwright MCP</span><span>LM Studio · Ollama</span><span>vLLM</span><span>RunPod (pods + serverless)</span><span>Docker</span><span>Codex CLI</span><span>CycloneDX</span><span>scrypt · AES-256-GCM</span><span>Vanilla JavaScript</span><span>node:test</span></div>
+
+    <p class="note" style="margin-top:28px">This is a personal project. The demo uses made-up models, a made-up repository and illustrative GPU prices.</p>
+  </div>
+</main>
+
+<footer><div class="wrap"><a href="../index.html">← All projects</a></div></footer>
+</body>
+</html>

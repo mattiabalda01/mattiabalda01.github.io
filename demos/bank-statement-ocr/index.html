@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo - Finance Platform</title>
+<meta name="description" content="Interactive demo with made-up data: bank statement OCR and savings calculator, CRM, membership passes and role-based access, rebuilt with the same layout as the real platform.">
+<style>
+  /* Demo ricostruita da zero: stessa struttura dell'app vera, palette neutra. */
+  :root {
+    --ink-0: #0d0f16; --ink-1: #171a26; --primary: #262a52; --primary-2: #343a75; --primary-3: #4a52a8; --accent: #8b7cf6; --accent-soft: #efedfe;
+    --bg: #f8f9fb; --g50: #f1f3f6; --g100: #e4e7ec; --g200: #c8cdd5; --g300: #9ba3af; --g400: #6b7280; --g500: #4b5563; --g700: #1f2937; --g800: #161b26;
+    --ok: #059669; --ok-bg: #ecfdf5; --warn: #b45309; --warn-bg: #fffbeb; --warn-line: #fcd34d; --err: #dc2626; --err-bg: #fef2f2;
+    --mono: "Cascadia Mono", "Segoe UI Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--g700); font-family: "Segoe UI", Arial, Helvetica, sans-serif; font-size: 14px; line-height: 1.5; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 0; background: none; }
+  button:disabled { cursor: not-allowed; opacity: .5; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  h1, h2, h3, h4, p { margin-top: 0; }
+  [hidden] { display: none !important; }
+  ::-webkit-scrollbar { width: 6px; height: 6px; } ::-webkit-scrollbar-thumb { background: var(--g200); border-radius: 3px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @keyframes pulse { 50% { opacity: .55; } }
+  svg.i { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  .demo-bar { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 7px 18px; background: #07080c; color: #aab0c8; font-size: 12.5px; position: relative; z-index: 60; }
+  .demo-bar a { color: #fff; font-weight: 600; text-decoration: none; }
+
+  /* Barra laterale */
+  .sidebar { position: fixed; top: 33px; bottom: 0; left: 0; width: 256px; z-index: 40; background: linear-gradient(180deg, var(--ink-0), var(--ink-1)); color: #fff; display: flex; flex-direction: column; box-shadow: 4px 0 24px #0003; }
+  .sb-head { padding: 24px 24px 16px; }
+  .sb-head h1 { font-size: 20px; font-weight: 700; letter-spacing: .06em; margin: 0; }
+  .sb-head h1 span { color: var(--accent); font-weight: 300; }
+  .sb-mod { margin-top: 8px; display: inline-flex; gap: 6px; align-items: center; font-size: 10px; font-weight: 600; color: #ffffff66; text-transform: uppercase; letter-spacing: .16em; }
+  .sb-line { height: 1px; background: #ffffff1a; margin: 0 16px; }
+  .sb-nav { flex: 1; padding: 20px 12px; overflow-y: auto; }
+  .sb-cap { font-size: 9px; font-weight: 700; color: #ffffff40; text-transform: uppercase; letter-spacing: .16em; margin: 10px 8px 4px; padding-top: 10px; border-top: 1px solid #ffffff1a; }
+  .sb-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border-radius: 12px; color: #ffffff99; font-size: 14px; font-weight: 500; margin-bottom: 2px; text-align: left; transition: background .2s, color .2s; }
+  .sb-item svg { opacity: .5; }
+  .sb-item:hover { color: #fff; background: #ffffff14; }
+  .sb-item[aria-current="page"] { color: #fff; background: #ffffff1f; border-left: 3px solid var(--accent); padding-left: 9px; }
+  .sb-item[aria-current="page"] svg { opacity: 1; }
+  .sb-switch { padding: 12px; display: grid; gap: 2px; }
+  .sb-switch button { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; color: #ffffff66; font-size: 12px; font-weight: 500; text-align: left; }
+  .sb-switch button:hover { color: #ffffffcc; background: #ffffff14; }
+  .sb-switch svg { width: 14px; height: 14px; }
+  .sb-foot { padding: 16px; border-top: 1px solid #ffffff1a; text-align: center; font: 10px var(--mono); color: #ffffff38; }
+
+  /* Barra in alto e contenuto */
+  .page { margin-left: 256px; min-height: calc(100vh - 33px); }
+  .topbar { position: sticky; top: 0; z-index: 30; height: 56px; background: #ffffffcc; backdrop-filter: blur(8px); border-bottom: 1px solid var(--g100); display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 0 24px; }
+  .bell { position: relative; padding: 8px; border-radius: 12px; color: var(--g500); }
+  .bell:hover { background: var(--g50); color: var(--primary); }
+  .bell b { position: absolute; top: 3px; right: 3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; background: var(--err); color: #fff; font-size: 10px; display: grid; place-items: center; }
+  .user { position: relative; }
+  .user > button { display: flex; align-items: center; gap: 8px; padding: 4px 8px 4px 4px; border-radius: 12px; }
+  .user > button:hover { background: var(--g50); }
+  .avatar { width: 32px; height: 32px; border-radius: 50%; background: #262a521a; color: var(--primary); font-weight: 700; display: grid; place-items: center; font-size: 13px; }
+  .user .who { text-align: left; line-height: 1.2; }
+  .user .who strong { display: block; font-size: 13px; color: var(--g700); }
+  .user .who small { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--g400); }
+  .menu { position: absolute; right: 0; top: 46px; width: 250px; background: #fff; border: 1px solid var(--g100); border-radius: 12px; box-shadow: 0 10px 30px #0000001a; padding: 6px 0; animation: fade .15s ease-out both; }
+  .menu p { margin: 6px 16px; font-size: 10px; text-transform: uppercase; letter-spacing: .12em; color: var(--g400); font-weight: 700; }
+  .menu button { display: flex; width: 100%; gap: 10px; align-items: center; padding: 9px 16px; font-size: 13px; text-align: left; }
+  .menu button:hover { background: var(--g50); }
+  .menu button[aria-checked="true"] { color: var(--primary-3); font-weight: 600; }
+  .menu button small { display: block; color: var(--g400); font-weight: 400; font-size: 11px; }
+  .content { padding: 32px; max-width: 1400px; animation: fade .25s ease-out both; }
+  .h1 { font-size: 28px; font-weight: 700; color: var(--g800); letter-spacing: -.02em; margin: 0 0 4px; }
+  .lead { color: var(--g400); margin: 0 0 24px; }
+
+  /* Componenti */
+  .card { background: #fff; border: 1px solid var(--g100); border-radius: 16px; box-shadow: 0 2px 12px #00000008; padding: 24px; }
+  .card h2 { font-size: 15px; font-weight: 700; color: var(--g800); margin: 0 0 14px; display: flex; align-items: center; gap: 8px; }
+  .card h2 svg { color: var(--primary-3); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 16px; border-radius: 12px; font-weight: 700; font-size: 14px; border: 2px solid var(--g200); color: var(--g500); background: #fff; transition: all .2s; }
+  .btn:hover:not(:disabled) { background: var(--g50); border-color: var(--g300); color: var(--g800); }
+  .btn.primary { border: 0; padding: 14px 18px; color: #fff; background: linear-gradient(90deg, var(--primary), var(--primary-2)); box-shadow: 0 4px 14px #262a5226; }
+  .btn.primary:hover:not(:disabled) { background: linear-gradient(90deg, var(--primary), var(--primary-3)); color: #fff; }
+  .btn.green { border: 0; color: #fff; background: #10b981; } .btn.green:hover { background: #059669; color: #fff; }
+  .btn:active:not(:disabled) { transform: scale(.97); }
+  .btn.full { width: 100%; }
+  .btn.sm { padding: 7px 12px; font-size: 12.5px; border-width: 1px; }
+  label.f { display: grid; gap: 6px; font-size: 12px; font-weight: 600; color: var(--g500); }
+  input.in, select.in { width: 100%; padding: 9px 14px; border: 1px solid var(--g200); border-radius: 12px; background: #fff; font-size: 14px; color: var(--g700); }
+  input.in:focus, select.in:focus { outline: 2px solid #8b7cf655; border-color: var(--accent); }
+  .grid-5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 24px; align-items: start; }
+  .span-2 { grid-column: span 2; } .span-3 { grid-column: span 3; }
+  .stack { display: grid; gap: 20px; } .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; } .between { justify-content: space-between; }
+  .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; } .g3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; } .g4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .chip { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px; border: 1px solid #262a5233; background: #262a5212; color: var(--primary-2); }
+  .chip.soft { border-color: var(--g100); background: #fff; color: var(--g500); font-weight: 500; box-shadow: 0 1px 2px #0000000a; }
+  .chip.ok { background: var(--ok-bg); color: var(--ok); border-color: #a7f3d0; }
+  .chip.warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn-line); }
+  .muted { color: var(--g400); } .small { font-size: 12px; } .mono { font-family: var(--mono); }
+  table.t { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.t th { text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--g400); font-weight: 700; padding: 10px 16px; background: var(--g50); }
+  table.t td { padding: 12px 16px; border-top: 1px solid var(--g100); }
+  table.t .r { text-align: right; font-family: var(--mono); }
+  table.t tr.me td { background: var(--accent-soft); font-weight: 700; }
+  table.t tr.aside td { color: var(--g300); text-decoration: line-through; }
+  .bar { height: 8px; border-radius: 99px; background: linear-gradient(90deg, var(--primary), var(--accent)); transition: width .8s ease-out; }
+  .track { height: 8px; border-radius: 99px; background: var(--g100); overflow: hidden; }
+  .warnbox { display: flex; gap: 12px; padding: 12px 14px; border: 1px solid var(--warn-line); background: var(--warn-bg); border-radius: 12px; color: #92400e; font-size: 13px; }
+  .warnbox svg { color: #f59e0b; margin-top: 1px; }
+  .toast { position: fixed; right: 24px; bottom: 24px; z-index: 80; background: var(--g800); color: #fff; padding: 12px 16px; border-radius: 12px; font-size: 13px; box-shadow: 0 10px 30px #0003; max-width: 380px; animation: fade .2s ease-out both; overflow: hidden; }
+  .toast i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); animation: shrink 3.5s linear forwards; }
+  @keyframes shrink { from { width: 100%; } to { width: 0; } }
+
+  /* Analisi */
+  .drop { border: 2px dashed var(--g200); border-radius: 16px; padding: 22px; text-align: center; color: var(--g400); background: var(--g50); transition: all .2s; }
+  .drop:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--primary-2); }
+  .file { display: flex; gap: 12px; align-items: center; padding: 12px; border: 1px solid var(--g100); border-radius: 12px; background: #fff; margin-top: 12px; text-align: left; }
+  .file .pdf { width: 38px; height: 46px; border-radius: 6px; background: #fee2e2; color: #b91c1c; display: grid; place-items: center; font-weight: 800; font-size: 11px; flex: none; }
+  .engine { display: grid; gap: 8px; }
+  .engine label { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--g100); border-radius: 12px; cursor: pointer; font-size: 13px; }
+  .engine label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+  .engine input { margin-top: 3px; accent-color: var(--primary-3); }
+  .engine small { display: block; color: var(--g400); }
+  .empty { min-height: 500px; border: 2px dashed var(--g200); border-radius: 16px; background: #f1f3f680; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--g400); text-align: center; padding: 32px; box-shadow: inset 0 2px 6px #0000000a; }
+  .empty svg { width: 46px; height: 46px; stroke-width: 1.3; margin-bottom: 14px; opacity: .6; }
+  .working { min-height: 500px; display: flex; flex-direction: column; justify-content: center; gap: 20px; }
+  .progress { height: 6px; border-radius: 99px; background: var(--g100); overflow: hidden; }
+  .progress > div { height: 100%; background: linear-gradient(90deg, var(--primary), var(--accent)); transition: width .4s; }
+  .stages { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .stages li { display: flex; gap: 12px; align-items: center; color: var(--g300); font-size: 14px; }
+  .stages li span.dot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--g200); display: grid; place-items: center; flex: none; font-size: 11px; }
+  .stages li.on { color: var(--g800); font-weight: 600; } .stages li.on span.dot { border-color: var(--accent); animation: pulse 1s infinite; }
+  .stages li.done { color: var(--g500); } .stages li.done span.dot { border-color: var(--ok); background: var(--ok); color: #fff; }
+  .strip { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pg { width: 46px; height: 60px; border-radius: 4px; border: 1px solid var(--g200); background: #fff; position: relative; padding: 6px 5px; display: grid; gap: 3px; align-content: start; }
+  .pg i { display: block; height: 3px; border-radius: 2px; background: var(--g100); }
+  .pg.sel { border: 2px solid var(--ok); box-shadow: 0 0 0 3px #05966922; }
+  .pg.ctx { border: 2px dashed var(--ok); }
+  .pg.neg { opacity: .45; }
+  .pg b { position: absolute; left: 0; right: 0; bottom: -18px; text-align: center; font: 600 10px var(--mono); }
+  .pg:hover { border-color: var(--accent); }
+  .kpi { border-radius: 16px; padding: 18px; border: 1px solid var(--g100); background: #fff; box-shadow: 0 2px 12px #00000008; }
+  .kpi .lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--g500); }
+  .kpi .val { font: 700 28px var(--mono); color: var(--g700); margin-top: 6px; letter-spacing: -.02em; }
+  .kpi.save { background: linear-gradient(135deg, var(--primary), var(--primary-2)); color: #fff; border: 0; box-shadow: 0 8px 24px #262a5233; }
+  .kpi.save .lbl { color: #ffffffb0; } .kpi.save .val { color: #fff; }
+  .kpi.save small { color: #ffffffb0; }
+  details.more { border: 1px solid var(--g100); border-radius: 16px; background: #fff; }
+  details.more > summary { list-style: none; padding: 16px 20px; font-weight: 700; color: var(--g800); cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+  details.more > summary::-webkit-details-marker { display: none; }
+  details.more[open] > summary { border-bottom: 1px solid var(--g100); }
+  .more-body { padding: 20px; display: grid; gap: 22px; }
+  .seg { display: inline-flex; border: 1px solid var(--g200); border-radius: 10px; overflow: hidden; }
+  .seg button { padding: 6px 12px; font-size: 12px; font-weight: 600; color: var(--g500); }
+  .seg button[aria-pressed="true"] { background: var(--primary); color: #fff; }
+  .paper { position: relative; height: 290px; background: #fff; border: 1px solid var(--g100); border-radius: 12px; overflow: hidden; font-family: var(--mono); font-size: 12px; }
+  .paper .w { position: absolute; white-space: nowrap; padding: 0 2px; }
+  .paper .band { position: absolute; left: 0; right: 0; }
+  .paper .col { position: absolute; top: 34px; bottom: 0; width: 0; border-left: 2px dashed var(--accent); }
+  .why { border-left: 3px solid var(--accent); padding: 4px 14px; font-size: 13px; }
+  .why ul { margin: 6px 0 0; padding-left: 18px; }
+  .why .p { color: var(--ok); } .why .n { color: #c2410c; }
+
+  /* Gestionale */
+  .stat { display: flex; align-items: center; gap: 16px; padding: 20px; border-radius: 16px; background: #fff; border: 1px solid var(--g100); box-shadow: 0 1px 3px #0000000a; }
+  .stat .ic { width: 44px; height: 44px; border-radius: 12px; background: var(--accent-soft); color: var(--primary-3); display: grid; place-items: center; flex: none; }
+  .stat strong { display: block; font: 700 26px var(--mono); color: var(--g700); }
+  .stat span { font-size: 12px; color: var(--g400); }
+  .office { display: grid; grid-template-columns: 120px 1fr 64px; gap: 12px; align-items: center; width: 100%; padding: 10px 8px; border-radius: 10px; text-align: left; }
+  .office:hover, .office[aria-pressed="true"] { background: var(--g50); }
+  .timeline { list-style: none; margin: 0; padding: 0; }
+  .timeline li { position: relative; padding: 0 0 18px 26px; border-left: 2px solid var(--g100); margin-left: 6px; }
+  .timeline li::before { content: ""; position: absolute; left: -7px; top: 3px; width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 2px solid var(--accent); }
+  .timeline li:last-child { border-color: transparent; }
+  .timeline small { display: block; color: var(--g400); font-size: 12px; }
+  .member-row { display: grid; grid-template-columns: 1.4fr 1fr 1fr auto; gap: 12px; align-items: center; width: 100%; text-align: left; padding: 12px 16px; border-top: 1px solid var(--g100); }
+  .member-row:hover, .member-row[aria-pressed="true"] { background: var(--accent-soft); }
+  .passwrap { background: var(--g50); border-radius: 16px; padding: 24px; display: grid; place-items: center; }
+  .pass { width: 100%; max-width: 420px; aspect-ratio: 1.6; border-radius: 16px; padding: 22px; color: #fff; background: radial-gradient(circle at 85% 15%, #8b7cf655, transparent 45%), linear-gradient(135deg, var(--ink-0), var(--primary-2)); display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 18px 40px #262a5240; overflow: hidden; }
+  .pass .ptop { display: flex; justify-content: space-between; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #ffffffa0; }
+  .pass .name { font-weight: 800; line-height: 1.15; }
+  .pass .sub { font-size: 12px; color: #ffffffb0; margin-top: 4px; }
+  .pass .no { font: 600 13px var(--mono); color: var(--accent); }
+  .resp { font: 12px/1.5 var(--mono); background: var(--ink-0); color: #d6d9ea; padding: 14px; border-radius: 12px; white-space: pre-wrap; min-height: 64px; }
+  .resp.ok { box-shadow: inset 3px 0 0 var(--ok); } .resp.no { box-shadow: inset 3px 0 0 var(--err); }
+  .yes { color: var(--ok); font-weight: 700; } .no { color: var(--g300); }
+
+  @media (max-width: 1180px) { .grid-5 { grid-template-columns: 1fr; } .span-2, .span-3 { grid-column: auto; } .g4 { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 820px) { .sidebar { position: relative; top: 0; width: auto; } .page { margin-left: 0; } .g2, .g3 { grid-template-columns: 1fr; } .content { padding: 20px; } }
+</style>
+</head>
+<body>
+<div class="demo-bar"><a href="../../projects/bank-statement-ocr.html">← Case study</a><span>Interactive demo · companies, people and bank conditions are made up · neutral colours · nothing you do leaves this page · the real platform is in Italian</span></div>
+
+<aside class="sidebar" aria-label="Platform navigation">
+  <div class="sb-head"><h1>FINANCE <span>Platform</span></h1><span class="sb-mod" id="sb-mod"></span></div>
+  <div class="sb-line"></div>
+  <nav class="sb-nav" id="sb-nav"></nav>
+  <div class="sb-line"></div>
+  <div class="sb-switch" id="sb-switch"></div>
+  <div class="sb-foot" id="sb-foot">v2.0 · Office North</div>
+</aside>
+
+<div class="page">
+  <header class="topbar">
+    <button class="bell" id="bell" aria-label="Notifications, 2 unread"><svg class="i" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><b>2</b></button>
+    <div class="user"><button id="user-btn" aria-haspopup="menu" aria-expanded="false"><span class="avatar" id="avatar">DU</span><span class="who"><strong id="user-name">Demo User</strong><small id="user-role">Office staff</small></span><svg class="i" viewBox="0 0 24 24" style="width:15px;color:var(--g400)"><path d="m6 9 6 6 6-6"/></svg></button><div class="menu" id="menu" role="menu" hidden></div></div>
+  </header>
+  <main class="content" id="content" tabindex="-1"></main>
+</div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const eur = n => n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const I = {
+  pie: '<path d="M21.2 15.9A10 10 0 1 1 8 2.8"/><path d="M22 12A10 10 0 0 0 12 2v10z"/>',
+  dash: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+  card: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
+  file: '<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5z"/><path d="M14 2v6h6M16 13H8M16 17H8"/>',
+  building: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"/>',
+  db: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5M3 12a9 3 0 0 0 18 0"/>',
+  shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v4M12 16h.01"/>',
+  upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>',
+  target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/>',
+  grid: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>',
+  chev: '<path d="m6 9 6 6 6-6"/>',
+  log: '<path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="10"/>',
+  sparkle: '<path d="m12 3-1.9 5.8L4 10.6l6.1 1.9L12 18l1.9-5.5 6.1-1.9-6.1-1.8z"/>'
+};
+const ic = (k, extra = '') => `<svg class="i" viewBox="0 0 24 24" ${extra}>${I[k]}</svg>`;
+function toast(msg) { document.querySelectorAll('.toast').forEach(t => t.remove()); const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.innerHTML = esc(msg) + '<i></i>'; document.body.appendChild(t); setTimeout(() => t.remove(), 3600); }
+
+// ---------- ruoli: una sola matrice dei permessi ----------
+const ROLES = {
+  admin: { name: 'Demo Admin', label: 'Admin', initials: 'DA', office: 'All offices' },
+  national: { name: 'Demo National', label: 'National team', initials: 'DN', office: 'All offices' },
+  lead: { name: 'Demo Lead', label: 'Office lead · North', initials: 'DL', office: 'Office North' },
+  office: { name: 'Demo User', label: 'Office staff · North', initials: 'DU', office: 'Office North' }
+};
+const PERMS = [
+  ['Run savings analyses', 'calc.run', { admin: 1, national: 1, lead: 1, office: 1 }],
+  ['See every office', 'scope.all', { admin: 1, national: 1, lead: 0, office: 0 }],
+  ['Edit own office leads and members', 'crm.edit', { admin: 1, national: 1, lead: 1, office: 1 }],
+  ['Set office targets', 'crm.targets', { admin: 1, national: 1, lead: 1, office: 0 }],
+  ['Generate passes', 'pass.make', { admin: 1, national: 1, lead: 1, office: 0 }],
+  ['Manage users, offices, email settings', 'admin.access', { admin: 1, national: 0, lead: 0, office: 0 }]
+];
+let role = 'office';
+const can = key => !!PERMS.find(p => p[1] === key)[2][role];
+
+// ---------- moduli e navigazione, come nella barra laterale vera ----------
+const MODULES = {
+  tool: { label: 'Savings calculator', icon: 'pie', items: [['analysis', 'Analysis', 'pie'], ['calc-dash', 'Dashboard', 'dash']] },
+  crm: { label: 'CRM', icon: 'building', items: [['crm-dash', 'Dashboard', 'dash'], ['members', 'Members', 'users'], ['pass', 'Passes', 'card'], ['~', 'Management'], ['targets', 'Targets', 'target']] },
+  admin: { label: 'Administration', icon: 'db', items: [['users', 'Users and roles', 'users'], ['~', 'System'], ['logs', 'Activity log', 'log']] }
+};
+const VIEW_MODULE = { analysis: 'tool', 'calc-dash': 'tool', 'crm-dash': 'crm', members: 'crm', pass: 'crm', targets: 'crm', users: 'admin', logs: 'admin' };
+let view = 'analysis';
+function go(v) {
+  if (VIEW_MODULE[v] === 'admin' && !can('admin.access')) { toast('Your role cannot open Administration. The server would answer 403.'); v = 'analysis'; }
+  if (v === 'pass' && !can('pass.make')) toast('Office staff can see passes but not generate them.');
+  view = v; history.replaceState(null, '', '#' + v); render(); $('#content').focus({ preventScroll: true }); scrollTo(0, 0);
+}
+function renderShell() {
+  const mod = VIEW_MODULE[view], M = MODULES[mod];
+  $('#sb-mod').innerHTML = ic('grid', 'style="width:9px;height:9px;opacity:.6"') + M.label;
+  $('#sb-nav').innerHTML = M.items.map(([v, label, icon]) => v === '~' ? `<p class="sb-cap">${label}</p>` :
+    `<button class="sb-item" data-go="${v}" ${v === view ? 'aria-current="page"' : ''}>${ic(icon)}<span>${label}</span></button>`).join('');
+  $('#sb-switch').innerHTML = Object.entries(MODULES).filter(([k]) => k !== mod && (k !== 'admin' || can('admin.access')))
+    .map(([k, m]) => `<button data-go="${m.items[0][0]}">${ic(m.icon)}Go to ${m.label}</button>`).join('');
+  $('#sb-foot').textContent = 'v2.0 · ' + ROLES[role].office;
+  document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
+  const r = ROLES[role]; $('#avatar').textContent = r.initials; $('#user-name').textContent = r.name; $('#user-role').textContent = r.label;
+}
+$('#user-btn').onclick = () => {
+  const m = $('#menu'), open = m.hidden; m.hidden = !open; $('#user-btn').setAttribute('aria-expanded', open);
+  m.innerHTML = '<p>Log in as (demo)</p>' + Object.entries(ROLES).map(([k, r]) => `<button role="menuitemradio" aria-checked="${k === role}" data-role="${k}"><span class="avatar" style="width:26px;height:26px;font-size:11px">${r.initials}</span><span>${r.label}<small>${r.office}</small></span></button>`).join('');
+  m.querySelectorAll('[data-role]').forEach(b => b.onclick = () => { role = b.dataset.role; m.hidden = true; $('#user-btn').setAttribute('aria-expanded', 'false'); toast('Logged in as ' + ROLES[role].label + '. Menus and data follow the permission matrix.'); go(VIEW_MODULE[view] === 'admin' && !can('admin.access') ? 'analysis' : view); });
+};
+document.addEventListener('click', e => { if (!e.target.closest('.user')) { $('#menu').hidden = true; $('#user-btn').setAttribute('aria-expanded', 'false'); } });
+$('#bell').onclick = () => toast('2 notifications: an analysis finished in Office North, a pass is ready to send.');
+
+// =====================================================================
+// MODULO 1 · Analisi dell'estratto conto (dati inventati)
+// =====================================================================
+const PAGES = [
+  { k: 'Cover and account summary', s: 40, sig: [['+', 'account header'], ['+', '4 amounts in Italian format']] },
+  { k: 'Transactions', s: -620, sig: [['-', 'transaction list: 48 dates'], ['-', 'no closing-section words']] },
+  { k: 'Transactions', s: -640, sig: [['-', 'transaction list: 51 dates']] },
+  { k: 'Transactions', s: -600, sig: [['-', 'transaction list: 46 dates']] },
+  { k: 'Transactions', s: -580, sig: [['-', 'transaction list: 39 dates']] },
+  { k: 'Legend and glossary', s: -450, sig: [['-', 'glossary page'], ['+', 'mentions "interest" (weak)']] },
+  { k: 'Fees summary', s: 120, sig: [['+', 'fees section'], ['+', '9 amounts']] },
+  { k: 'Closing interest detail', s: 1180, sig: [['+', 'closing-detail title'], ['+', '3 of 5 closing sections on one page'], ['+', 'table header: rate / days / interest'], ['+', '24 amounts in Italian format']] },
+  { k: 'Closing detail (cont.)', s: 860, sig: [['+', 'credit-line fee section'], ['+', 'table header'], ['+', 'next to a strong page']] },
+  { k: 'Scalar account', s: -300, sig: [['-', 'more than 25 dates and no closing words']] },
+  { k: 'Conditions sheet', s: -500, sig: [['-', 'information sheet, not real charges']] },
+  { k: 'Privacy notice', s: -200, sig: [['-', 'no amounts, no tables']] }
+];
+const ROWS = [['01/07', '31/07', '6,250', '1.245.300', '213,24'], ['01/07', '31/07', '4,100', '820.150', '92,13'], ['01/08', '31/08', '6,250', '1.310.420', '224,39'], ['01/08', '31/08', '4,100', '790.000', '88,74'], ['01/09', '30/09', '6,250', '1.198.760', '205,27'], ['01/09', '30/09', '4,100', '845.300', '94,95'], ['15/09', '30/09', '14,500', '12.400', '4,93']];
+const COLX = [20, 104, 190, 280, 400];
+const NUM = [1245300, 820150, 1310420, 790000, 1198760, 845300];
+const PORT_RATE = 4.10;
+const CDF = [['Overdraft', 150000, 0.45], ['Invoice advances', 80000, 0.30]];
+const BANDS = { A: [4.2, 3.0, 0.20], B: [4.5, 3.2, 0.22], C: [4.9, 3.4, 0.25], D: [5.3, 3.6, 0.30], E: [5.7, 3.8, 0.35], F: [6.0, 4.0, 0.40], G: [6.2, 4.1, 0.45] };
+let A = { state: 'idle', engine: 'local', band: 'D', company: 'Example Components Ltd', cash: 6.25, stage: 0, pageView: 7, tableView: 'cols' };
+const STAGES = ['Checking the file: real PDF, under 20 MB, not encrypted', 'Finding the 2-3 useful pages out of 12', 'Cleaning the scan: deskew and adaptive contrast', 'Rebuilding the tables from words and coordinates', 'Classifying rows and computing the scenarios'];
+
+function compute() {
+  const interest = (n, r) => n * r / 36500;
+  let cashQ = 0, portQ = 0; const rows = [];
+  const months = ['Jul', 'Jul', 'Aug', 'Aug', 'Sep', 'Sep'];
+  NUM.forEach((n, i) => { const isCash = i % 2 === 0, r = isCash ? A.cash : PORT_RATE, v = interest(n, r); isCash ? cashQ += v : portQ += v; rows.push({ m: months[i], r, v, type: isCash ? 'cash' : 'portfolio' }); });
+  let cdfQ = 0; const cdf = CDF.map(([k, g, p]) => { const v = g * p / 100; cdfQ += v; return { k, g, p, v }; });
+  const current = (cashQ + portQ + cdfQ) * 4;
+  const sc = Object.entries(BANDS).map(([b, [c, p, f]]) => { const cost = (cashQ * (A.cash ? c / A.cash : 0) + portQ * p / PORT_RATE + (CDF[0][1] + CDF[1][1]) * f / 100) * 4; return { b, cost, save: current - cost }; });
+  return { rows, cdf, current, sc, mine: sc.find(x => x.b === A.band) };
+}
+function analysisView() {
+  const left = `<div class="span-2 stack">
+    <section class="card"><h2>${ic('upload')}Upload and analysis</h2>
+      <div class="drop">${ic('file', 'style="width:28px;height:28px;stroke-width:1.5"')}<div style="font-weight:700;margin-top:6px">Drop the PDF here</div><div class="small">or click to choose · bank statements of the agreement banks</div>
+        <div class="file"><span class="pdf">PDF</span><span style="flex:1;min-width:0"><strong style="display:block;color:var(--g700)">statement-example-Q3.pdf</strong><span class="small muted">12 pages · scanned · Example Bank</span></span><span class="chip">Q3</span></div></div>
+      <div class="engine" style="margin-top:16px" role="radiogroup" aria-label="Extraction engine">
+        <label><input type="radio" name="eng" value="local" ${A.engine === 'local' ? 'checked' : ''}><span><strong>Local OCR pipeline</strong><small>Default. Runs on the office server, free, nothing leaves the network.</small></span></label>
+        <label><input type="radio" name="eng" value="cloud" ${A.engine === 'cloud' ? 'checked' : ''}><span><strong>Cloud Document AI</strong><small>Trained extractor. The free local page finder runs first, so only the useful pages are sent and paid for.</small></span></label></div></section>
+    <section class="card stack" style="gap:16px"><h2 style="margin:0">${ic('building')}Company data</h2>
+      <label class="f">Company<input class="in" id="a-company" value="${esc(A.company)}"></label>
+      <div class="g2"><label class="f">Rating band<select class="in" id="a-band">${Object.keys(BANDS).map(b => `<option ${b === A.band ? 'selected' : ''}>${b}</option>`).join('')}</select></label><label class="f">Office<input class="in" value="${esc(ROLES[role].office === 'All offices' ? 'Office North' : ROLES[role].office)}" readonly></label></div>
+      <button class="btn primary full" id="a-go" ${A.state === 'working' ? 'disabled' : ''}>${A.state === 'working' ? 'Analysis in progress…' : A.state === 'done' ? 'Analyse again' : 'Analyse'}</button>
+      <p class="small muted" style="margin:0">Before anything else the server checks the file: it must start like a real PDF, stay under 20 MB and 500 pages, and not be password-protected.</p></section></div>`;
+  let right;
+  if (A.state === 'idle') right = `<div class="empty">${ic('pie')}<strong style="color:var(--g500);font-size:15px">The results will appear here</strong><p class="small" style="max-width:340px;margin:6px 0 0">Press Analyse: the demo runs the same steps as the real pipeline on a made-up statement.</p></div>`;
+  else if (A.state === 'working') right = `<section class="card working"><div><p class="small muted" style="margin:0 0 6px">Analysing statement-example-Q3.pdf · ${A.engine === 'cloud' ? 'Cloud Document AI' : 'local OCR pipeline'}</p><div class="progress"><div style="width:${(A.stage / STAGES.length) * 100}%"></div></div></div>
+      <ol class="stages">${STAGES.map((s, i) => `<li class="${i < A.stage ? 'done' : i === A.stage ? 'on' : ''}"><span class="dot">${i < A.stage ? '✓' : ''}</span>${s}</li>`).join('')}</ol>
+      ${A.stage >= 1 ? `<div><p class="small muted" style="margin:0 0 8px">Page finder · score per page</p><div class="strip" style="margin-bottom:22px">${PAGES.map((p, i) => pageThumb(p, i, A.stage >= 2)).join('')}</div></div>` : ''}
+      <p class="small muted" style="margin:0">The smart operation can take 1-2 minutes on a real statement. Here it is sped up.</p></section>`;
+  else right = results();
+  return `<h1 class="h1">New analysis</h1><p class="lead">From a scanned bank statement to the yearly saving the agreement would bring, band by band.</p><div class="grid-5">${left}<div class="span-3 stack">${right}</div></div>`;
+}
+function pageThumb(p, i, scored) {
+  const cls = !scored ? '' : [7, 8].includes(i) ? 'sel' : [6, 9].includes(i) ? 'ctx' : p.s < 0 ? 'neg' : '';
+  const lines = p.k === 'Transactions' || p.k === 'Scalar account' ? 9 : p.s > 100 ? 6 : 5;
+  return `<button class="pg ${cls}" data-page="${i}" aria-label="Page ${i + 1}: ${p.k}">${'<i></i>'.repeat(lines)}${scored ? `<b style="color:${p.s > 300 ? 'var(--ok)' : p.s < 0 ? '#c2410c' : 'var(--g500)'}">${p.s > 0 ? '+' : ''}${p.s}</b>` : ''}</button>`;
+}
+function results() {
+  const R = compute(); const max = Math.max(...R.sc.map(x => x.save), 1);
+  return `<div class="g3"><div class="kpi"><div class="lbl">Current yearly cost</div><div class="val">€ ${eur(R.current)}</div><div class="small muted">from the statement, quarter × 4</div></div>
+      <div class="kpi"><div class="lbl">With the agreement · band ${A.band}</div><div class="val">€ ${eur(R.mine.cost)}</div><div class="small muted">same balances, agreement conditions</div></div>
+      <div class="kpi save"><div class="lbl">Total yearly saving</div><div class="val">€ ${eur(R.mine.save)}</div><small>${esc(A.company)}</small></div></div>
+    <div class="warnbox">${ic('alert')}<div><strong>Check before the report.</strong> 1 over-limit row (rate 14.50%) set aside and computed separately · statement detected as <b>monthly</b> (3 of 3 checks agree) · last 3 months used.</div></div>
+    <section class="card" style="padding:0;overflow:hidden"><div class="row between" style="padding:18px 22px"><h2 style="margin:0">${ic('dash')}Scenarios by rating</h2><span class="small muted">Actual rating: <b style="color:var(--g700)">${A.band}</b> · band conditions invented for the demo</span></div>
+      <table class="t"><thead><tr><th>Band</th><th class="r">Yearly cost</th><th class="r">Saving</th><th style="width:34%"></th></tr></thead><tbody>${R.sc.map(x => `<tr class="${x.b === A.band ? 'me' : ''}"><td>${x.b}${x.b === A.band ? ' <span class="chip" style="margin-left:6px">current</span>' : ''}</td><td class="r">€ ${eur(x.cost)}</td><td class="r">€ ${eur(x.save)}</td><td><div class="track"><div class="bar" style="width:${Math.max(0, x.save / max * 100)}%"></div></div></td></tr>`).join('')}</tbody></table></section>
+    <section class="card"><h2>${ic('sparkle')}Edit values</h2><p class="small muted" style="margin-top:-6px">Every value the OCR read can be corrected before the Excel and PDF report. Try the overdraft rate.</p>
+      <div class="row"><label class="f" style="width:200px">Overdraft rate %<input class="in mono" type="number" id="a-cash" step="0.05" min="0" value="${A.cash}"></label><button class="btn sm" id="a-recalc" style="align-self:flex-end;padding:9px 14px">Recalculate</button><span style="flex:1"></span><button class="btn green" id="a-report" style="align-self:flex-end">${ic('file')}Excel + PDF report</button></div></section>
+    <details class="more" id="more"><summary>Show details: how the statement was read ${ic('chev')}</summary><div class="more-body">
+      <div class="g2"><div><h3 class="small" style="text-transform:uppercase;letter-spacing:.08em;color:var(--g500)">Debit interest · rows used</h3><table class="t"><thead><tr><th>Month</th><th class="r">Rate %</th><th class="r">Interest €</th><th>Type</th></tr></thead><tbody>${R.rows.map(r => `<tr><td>${r.m}</td><td class="r">${r.r.toFixed(2)}</td><td class="r">${eur(r.v)}</td><td><span class="chip ${r.type === 'cash' ? '' : 'soft'}">${r.type}</span></td></tr>`).join('')}<tr class="aside"><td>15-30 Sep</td><td class="r">14.50</td><td class="r">4.93</td><td>over-limit</td></tr></tbody></table>
+        <p class="small muted">Same start date, two rates: the higher one is the overdraft (cash), the other the invoice advances (portfolio).</p></div>
+        <div><h3 class="small" style="text-transform:uppercase;letter-spacing:.08em;color:var(--g500)">Credit-line fee · quarter</h3><table class="t"><thead><tr><th>Line</th><th class="r">Granted €</th><th class="r">Fee %</th><th class="r">Fee €</th></tr></thead><tbody>${R.cdf.map(c => `<tr><td>${c.k}</td><td class="r">${eur(c.g)}</td><td class="r">${c.p.toFixed(2)}</td><td class="r">${eur(c.v)}</td></tr>`).join('')}</tbody></table></div></div>
+      <div><h3 class="small" style="text-transform:uppercase;letter-spacing:.08em;color:var(--g500)">1 · Page finder</h3><div class="g2" style="align-items:start"><div class="strip" style="padding-bottom:22px">${PAGES.map((p, i) => pageThumb(p, i, true)).join('')}</div><div class="why" id="why"></div></div>
+        <p class="small muted" style="margin:4px 0 0">Each page gets points for the right section titles and table headers, and penalties for transaction lists, glossaries and information sheets. The best pages are widened by one page each side, because tables often break across pages.${A.engine === 'cloud' ? ' <b>Only these 4 of 12 pages go to Document AI</b>, so the cloud bill drops by about two thirds.' : ''} Point values here are illustrative.</p></div>
+      <div><div class="row between"><h3 class="small" style="text-transform:uppercase;letter-spacing:.08em;color:var(--g500);margin:0">2 · From words to a table</h3><div class="seg" role="group" aria-label="Table steps">${[['words', 'Words'], ['rows', 'Rows'], ['cols', 'Columns'], ['table', 'Table']].map(([k, l]) => `<button data-tv="${k}" aria-pressed="${A.tableView === k}">${l}</button>`).join('')}</div></div>
+        <div style="margin-top:10px">${tableStep()}</div></div>
+    </div></details>`;
+}
+const jit = (i, a) => Math.round(Math.sin(i * 12.9898) * a);
+function words() {
+  const w = [{ t: 'INTERESSI DEBITORI', x: 20, y: 8, c: .93, b: 1 }];
+  ['Dal', 'Al', 'Tasso', 'Numeri', 'Interessi'].forEach((t, j) => w.push({ t, x: COLX[j] + jit(j, 4), y: 38 + jit(j + 3, 3), c: .95, b: 1 }));
+  ROWS.forEach((r, i) => r.forEach((t, j) => { const k = i * 5 + j; w.push({ t, x: COLX[j] + jit(k, 7), y: 64 + i * 28 + jit(k + 7, 4), c: k % 9 === 4 ? .72 : .96 }); }));
+  w.push({ t: 'TOTALE', x: 20, y: 64 + 7 * 28 + 2, c: .47, b: 1 }); w.push({ t: '923,65', x: 403, y: 64 + 7 * 28, c: .91 });
+  return w;
+}
+const EXPL = { words: 'This is all OCR gives back: words with coordinates and no structure. Values of the same row are not even on the exact same line.', rows: 'Words whose vertical centres are close form a row. A big vertical gap starts a new section.', cols: 'Horizontal positions are clustered into columns and every word goes to the nearest column centre.', table: 'One table per section. Headers, footers and zero totals are removed, then amounts from this table are merged with periods read by a separate text parser.' };
+function tableStep() {
+  const v = A.tableView;
+  if (v === 'table') return `<table class="t"><thead><tr><th>from</th><th>to</th><th class="r">rate</th><th class="r">numbers</th><th class="r">interest</th></tr></thead><tbody>${ROWS.map(r => `<tr>${r.map((c, j) => `<td class="${j > 1 ? 'r' : ''}">${c}</td>`).join('')}</tr>`).join('')}<tr><td colspan="4"><b>TOTALE</b> · read, then checked against the sum of rows</td><td class="r"><b>923,65</b></td></tr></tbody></table><p class="small muted">${EXPL.table}</p>`;
+  const ws = words(); let h = '';
+  if (v !== 'words') { const g = []; ws.slice().sort((a, b) => a.y - b.y).forEach(w => { const x = g.find(q => Math.abs(q.y - w.y) <= 10); x ? x.y = (x.y + w.y) / 2 : g.push({ y: w.y }); }); g.forEach((q, i) => h += `<div class="band" style="top:${q.y - 3}px;height:21px;background:${i % 2 ? '#8b7cf61f' : '#05966914'}"></div>`); }
+  if (v === 'cols') COLX.slice(1).forEach(x => h += `<div class="col" style="left:${x - 12}px"></div>`);
+  ws.forEach(w => h += `<span class="w" style="left:${w.x}px;top:${w.y}px;${w.b ? 'font-weight:700;' : ''}${v === 'words' ? `color:${w.c < .5 ? '#c2410c' : w.c < .9 ? '#b45309' : 'var(--g700)'}` : ''}" title="confidence ${w.c}">${w.t}</span>`);
+  return `<div class="paper">${h}</div><p class="small muted">${EXPL[v]}</p>`;
+}
+function whyPage(i) { const p = PAGES[i]; A.pageView = i; const el = $('#why'); if (!el) return; el.innerHTML = `<strong>Page ${i + 1} · ${p.k}</strong> <span class="mono" style="color:${p.s > 0 ? 'var(--ok)' : '#c2410c'}">${p.s > 0 ? '+' : ''}${p.s} points</span><ul>${p.sig.map(([s, t]) => `<li class="${s === '+' ? 'p' : 'n'}">${s === '+' ? 'bonus' : 'penalty'}: ${t}</li>`).join('')}</ul>`; }
+async function runAnalysis() {
+  A.company = $('#a-company').value || A.company; A.state = 'working'; A.stage = 0; render();
+  for (let i = 0; i < STAGES.length; i++) { A.stage = i; render(); await new Promise(r => setTimeout(r, reduce ? 50 : 900)); if (view !== 'analysis') return; }
+  A.stage = STAGES.length; A.state = 'done'; render(); toast('Analysis complete. 2 values are worth a look before the report.');
+}
+function bindAnalysis() {
+  document.querySelectorAll('[name=eng]').forEach(r => r.onchange = () => { A.engine = r.value; if (A.state === 'done') render(); });
+  const band = $('#a-band'); if (band) band.onchange = () => { A.band = band.value; render(); };
+  const comp = $('#a-company'); if (comp) comp.oninput = () => A.company = comp.value;
+  const goBtn = $('#a-go'); if (goBtn) goBtn.onclick = runAnalysis;
+  const rc = $('#a-recalc'); if (rc) rc.onclick = () => { const v = parseFloat($('#a-cash').value); if (!(v >= 0 && v < 30)) { toast('The rate must be a number between 0 and 30.'); return; } A.cash = v; const o = $('#more')?.open; render(); if (o) $('#more').open = true; toast('Recalculated with the corrected rate. The original OCR value stays in the history.'); };
+  const rep = $('#a-report'); if (rep) rep.onclick = () => toast('analysis-example-components.xlsx and .pdf generated from the template (demo: no file is created).');
+  document.querySelectorAll('[data-page]').forEach(b => b.onclick = () => { const d = $('#more'); if (d && !d.open) d.open = true; whyPage(+b.dataset.page); });
+  document.querySelectorAll('[data-tv]').forEach(b => b.onclick = () => { A.tableView = b.dataset.tv; render(); $('#more').open = true; });
+  if ($('#why')) whyPage(A.pageView);
+}
+function calcDash() {
+  return `<h1 class="h1">Dashboard</h1><p class="lead">The savings calculator in numbers${can('scope.all') ? ', all offices' : ' · ' + ROLES[role].office}.</p>
+    <div class="g4">${[['pie', can('scope.all') ? 37 : 12, 'analyses this quarter'], ['sparkle', can('scope.all') ? '€ 2,610' : '€ 2,940', 'median yearly saving'], ['file', can('scope.all') ? 29 : 10, 'reports sent'], ['alert', can('scope.all') ? 8 : 2, 'values corrected by hand']].map(([i, v, l]) => `<div class="stat"><span class="ic">${ic(i)}</span><div><strong>${v}</strong><span>${l}</span></div></div>`).join('')}</div>
+    <section class="card" style="margin-top:24px"><h2>${ic('dash')}Engine used</h2><div class="g2"><div><div class="row between small"><span>Local OCR pipeline</span><span class="mono">78%</span></div><div class="track"><div class="bar" style="width:78%"></div></div></div><div><div class="row between small"><span>Cloud Document AI</span><span class="mono">22%</span></div><div class="track"><div class="bar" style="width:22%"></div></div></div></div><p class="small muted" style="margin:14px 0 0">Illustrative numbers. The cloud engine is used for the hardest scans; the page finder keeps its cost down.</p></section>`;
+}
+
+// =====================================================================
+// MODULO 2 · CRM (dati inventati)
+// =====================================================================
+const OFFICES = [
+  { n: 'Office North', done: 41, target: 50, st: [['Lead', 52], ['Analysis done', 19], ['Pass issued', 23], ['Member', 41]] },
+  { n: 'Office South', done: 22, target: 40, st: [['Lead', 61], ['Analysis done', 9], ['Pass issued', 14], ['Member', 22]] },
+  { n: 'Office Centre', done: 30, target: 35, st: [['Lead', 38], ['Analysis done', 6], ['Pass issued', 18], ['Member', 30]] },
+  { n: 'Office East', done: 9, target: 25, st: [['Lead', 33], ['Analysis done', 3], ['Pass issued', 6], ['Member', 9]] }
+];
+const MEMBERS = [
+  { id: 1187, name: 'Example Components Ltd', office: 'Office North', stage: 'Member', band: 'D', contact: 'Demo Person', saving: 2940,
+    tl: [['Lead created at a networking event', '14 Feb · Office North'], ['Bank statement analysed: estimated saving €2,940 a year', '3 Mar · local OCR engine · 2 values corrected by hand'], ['Pass issued · no. N-0142', '10 Mar · PPTX and PDF generated'], ['Became a member', '2 Apr · imported from the historical Excel'], ['Agreement email drafted in Outlook, not sent automatically', '3 Apr']] },
+  { id: 1203, name: 'Sample Packaging Srl', office: 'Office North', stage: 'Pass issued', band: 'C', contact: 'Demo Contact', saving: 1810, tl: [['Lead created from the website form', '2 Mar'], ['Bank statement analysed: €1,810 a year', '9 Mar · Document AI'], ['Pass issued · no. N-0151', '20 Mar']] },
+  { id: 1219, name: 'Demo Logistics Co.', office: 'Office North', stage: 'Lead', band: '-', contact: 'Demo Manager', saving: null, tl: [['Lead created at an office event', '28 Mar']] },
+  { id: 2231, name: 'Example Logistics Ltd', office: 'Office South', stage: 'Member', band: 'B', contact: 'Demo Owner', saving: 3320, tl: [['Became a member', 'Feb · Office South']] },
+  { id: 2240, name: 'Prova Foods Srl', office: 'Office South', stage: 'Analysis done', band: 'E', contact: 'Demo Buyer', saving: 1240, tl: [['Bank statement analysed: €1,240 a year', 'Mar · Office South']] }
+];
+let C = { office: 0, member: 1187, passName: 'Example Components Ltd', passOffice: 'Office North', passNo: 'N-0142', api: '' };
+const visibleMembers = () => MEMBERS.filter(m => can('scope.all') || m.office === ROLES[role].office);
+function crmDash() {
+  const offs = can('scope.all') ? OFFICES : OFFICES.filter(o => o.n === ROLES[role].office);
+  if (C.office >= offs.length) C.office = 0;
+  const o = offs[C.office]; const tot = offs.reduce((a, x) => a + x.done, 0), tg = offs.reduce((a, x) => a + x.target, 0);
+  return `<h1 class="h1">CRM dashboard</h1><p class="lead">Leads, analyses, passes and members in one place, instead of four shared spreadsheets.${can('scope.all') ? '' : ' You see only ' + ROLES[role].office + '.'}</p>
+    <div class="g4">${[['file', can('scope.all') ? 184 : 52, 'open leads'], ['card', can('scope.all') ? 61 : 23, 'passes issued this year'], ['users', tot, 'members'], ['target', Math.round(tot / tg * 100) + '%', 'of the yearly target']].map(([i, v, l]) => `<div class="stat"><span class="ic">${ic(i)}</span><div><strong>${v}</strong><span>${l}</span></div></div>`).join('')}</div>
+    <div class="g2" style="margin-top:24px;align-items:start"><section class="card"><h2>${ic('target')}Target by office</h2>${offs.map((x, i) => { const p = Math.round(x.done / x.target * 100); return `<button class="office" data-off="${i}" aria-pressed="${i === C.office}"><span>${x.n}</span><span class="track"><span class="bar" style="display:block;width:${Math.min(p, 100)}%"></span></span><span class="mono small" style="text-align:right">${x.done}/${x.target}</span></button>`; }).join('')}<p class="small muted" style="margin:8px 0 0">Click an office to open its pipeline.</p></section>
+    <section class="card"><h2>${ic('building')}${o.n} · pipeline</h2><table class="t"><thead><tr><th>Stage</th><th class="r">Companies</th></tr></thead><tbody>${o.st.map(([k, v]) => `<tr><td>${k}</td><td class="r">${v}</td></tr>`).join('')}</tbody></table></section></div>`;
+}
+function membersView() {
+  const list = visibleMembers(); if (!list.find(m => m.id === C.member)) C.member = list[0].id;
+  const m = MEMBERS.find(x => x.id === C.member);
+  return `<h1 class="h1">Members</h1><p class="lead">One card per company joins the lead, the analysis, the pass and the registry.</p>
+    <div class="grid-5"><section class="card span-2" style="padding:0;overflow:hidden"><div style="padding:16px 18px" class="row between"><strong>${list.length} companies</strong><span class="small muted">${can('scope.all') ? 'All offices' : ROLES[role].office}</span></div>
+      ${list.map(x => `<button class="member-row" data-member="${x.id}" aria-pressed="${x.id === C.member}"><span><strong style="display:block">${esc(x.name)}</strong><span class="small muted">${x.office}</span></span><span class="small">${x.contact}</span><span><span class="chip ${x.stage === 'Member' ? 'ok' : 'soft'}">${x.stage}</span></span><span class="mono small">${x.saving ? '€ ' + x.saving.toLocaleString('en-GB') : '-'}</span></button>`).join('')}</section>
+    <section class="card span-3"><div class="row between" style="margin-bottom:12px"><div><h2 style="margin:0;font-size:20px">${esc(m.name)}</h2><span class="small muted">no. ${m.id} · ${m.office} · VAT IT00000000000 (fake)</span></div><div class="row"><span class="chip ${m.stage === 'Member' ? 'ok' : 'soft'}">${m.stage}</span><span class="chip">band ${m.band}</span></div></div>
+      <div class="g2" style="align-items:start"><ul class="timeline">${m.tl.map(([a, b]) => `<li><strong style="font-weight:600">${a}</strong><small>${b}</small></li>`).join('')}</ul>
+      <div class="stack" style="gap:12px"><div class="kpi"><div class="lbl">Estimated yearly saving</div><div class="val">${m.saving ? '€ ' + eur(m.saving) : '-'}</div></div><button class="btn sm" data-go="analysis">Open the last analysis →</button><button class="btn sm" data-go="pass" ${can('pass.make') ? '' : 'disabled title="Your role cannot generate passes"'}>Generate the pass</button><p class="small muted" style="margin:0">Inline editing, bulk actions and a guided import from the old Excel files are part of the real module.</p></div></div></section></div>`;
+}
+function passView() {
+  const off = can('scope.all') ? OFFICES.map(o => o.n) : [ROLES[role].office];
+  return `<h1 class="h1">Passes</h1><p class="lead">Membership passes generated from a PowerPoint template: PPTX and PDF, ready to send.</p>
+    <div class="grid-5"><section class="card span-2 stack" style="gap:14px"><h2 style="margin:0">${ic('card')}Pass data</h2>
+      <label class="f">Company name<input class="in" id="p-name" value="${esc(C.passName)}"></label>
+      <label class="f">Office<select class="in" id="p-office">${off.map(o => `<option ${o === C.passOffice ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
+      <label class="f">Pass number<input class="in mono" id="p-no" value="${esc(C.passNo)}"></label>
+      <div class="row"><button class="btn sm" id="p-long">Try a very long name</button><span style="flex:1"></span><button class="btn primary" id="p-gen" ${can('pass.make') ? '' : 'disabled'}>Generate PPTX + PDF</button></div>
+      ${can('pass.make') ? '' : '<p class="small" style="color:var(--warn);margin:0">Your role can see passes but not generate them. Switch role from the menu at the top right.</p>'}
+      <p class="small muted" style="margin:0">The real tool fills the template with python-pptx and sizes the text from the real width of each character in the font, so long names shrink instead of overflowing. The demo does the same with the browser’s measuring API.</p></section>
+    <section class="card span-3"><div class="passwrap"><div class="pass" id="pass"><div class="ptop"><span>Business network</span><span>Banking agreement</span></div><div><div class="name" id="pv-name"></div><div class="sub" id="pv-office"></div></div><div class="no" id="pv-no"></div></div></div><p class="mono small muted" id="fit" style="margin:12px 0 0;text-align:center"></p></section></div>`;
+}
+const ctx = document.createElement('canvas').getContext('2d');
+function fitPass() {
+  const el = $('#pv-name'); if (!el) return;
+  const name = C.passName || ' '; el.textContent = name; $('#pv-office').textContent = C.passOffice; $('#pv-no').textContent = 'No. ' + (C.passNo || '-');
+  const avail = $('#pass').clientWidth - 44, fam = getComputedStyle(el).fontFamily;
+  const w = sz => { ctx.font = `800 ${sz}px ${fam}`; return ctx.measureText(name).width; };
+  let size = 30, lines = 1; while (size > 16 && w(size) > avail) size -= .5;
+  if (w(size) > avail) { lines = 2; size = 22; while (size > 10 && w(size) > avail * 1.85) size -= .5; }
+  el.style.whiteSpace = lines === 1 ? 'nowrap' : 'normal'; el.style.fontSize = size + 'px';
+  $('#fit').textContent = `text width ${Math.round(w(size))} px · ${Math.round(avail)} px per line → ${size} px on ${lines} line${lines > 1 ? 's' : ''}`;
+}
+function targetsView() {
+  const offs = can('scope.all') ? OFFICES : OFFICES.filter(o => o.n === ROLES[role].office);
+  return `<h1 class="h1">Targets</h1><p class="lead">Yearly member targets per office.${can('crm.targets') ? '' : ' Your role can read them, not change them.'}</p>
+    <section class="card" style="padding:0;overflow:hidden"><table class="t"><thead><tr><th>Office</th><th class="r">Members</th><th class="r">Target</th><th style="width:30%">Progress</th></tr></thead><tbody>${offs.map((o, i) => `<tr><td>${o.n}</td><td class="r">${o.done}</td><td class="r"><input class="in mono" style="width:90px;padding:5px 8px;text-align:right" data-target="${i}" value="${o.target}" ${can('crm.targets') ? '' : 'disabled'}></td><td><div class="track"><div class="bar" style="width:${Math.min(100, Math.round(o.done / o.target * 100))}%"></div></div></td></tr>`).join('')}</tbody></table></section>`;
+}
+
+// =====================================================================
+// MODULO 3 · Amministrazione
+// =====================================================================
+const LOG = [['09:41', 'Demo User', 'Analysis saved · Example Components Ltd · 2 values corrected'], ['09:12', 'Demo Lead', 'Pass N-0151 generated'], ['Yesterday', 'Demo Admin', 'Email settings changed · test email sent'], ['Yesterday', 'Demo User', 'Refused: tried to open member 2231 of Office South (403)']];
+function usersView() {
+  return `<h1 class="h1">Users and roles</h1><p class="lead">All checks come from one permission matrix on the server. The interface only hides what the server would refuse anyway.</p>
+    <div class="g2" style="align-items:start"><section class="card" style="padding:0;overflow:hidden"><table class="t"><thead><tr><th>Permission</th>${Object.keys(ROLES).map(k => `<th style="text-align:center">${ROLES[k].label.split(' ·')[0]}</th>`).join('')}</tr></thead><tbody>${PERMS.map(([l, , m]) => `<tr><td>${l}</td>${Object.keys(ROLES).map(k => `<td style="text-align:center" class="${m[k] ? 'yes' : 'no'}">${m[k] ? '✓' : '-'}</td>`).join('')}</tr>`).join('')}</tbody></table></section>
+    <section class="card stack" style="gap:12px"><h2 style="margin:0">${ic('shield')}Try to read another office's member</h2><p class="small muted" style="margin:0">Changing an id in the URL is the classic way to read someone else's data (IDOR). Every request checks the office of the record, not only the login. In the cloud version, PostgreSQL row-level security repeats the same rule.</p>
+      <div class="row">${Object.entries(ROLES).map(([k, r]) => `<button class="btn sm" data-as="${k}" style="${k === (C.as || 'office') ? 'border-color:var(--accent);color:var(--primary-3)' : ''}">${r.label.split(' ·')[0]}</button>`).join('')}</div>
+      <button class="btn" id="idor">GET /api/members/2231 <span class="small muted">(Office South)</span></button><div class="resp ${C.api ? (C.api.startsWith('HTTP 200') ? 'ok' : 'no') : ''}" id="resp">${esc(C.api || 'Pick a role and send the request.')}</div></section></div>`;
+}
+function logsView() { return `<h1 class="h1">Activity log</h1><p class="lead">Who did what, kept for audits. Refused requests are logged too.</p><section class="card" style="padding:0;overflow:hidden"><table class="t"><thead><tr><th style="width:120px">When</th><th style="width:160px">User</th><th>Action</th></tr></thead><tbody>${LOG.map(([a, b, c]) => `<tr><td class="mono">${a}</td><td>${b}</td><td>${c.includes('403') ? `<span style="color:var(--err)">${c}</span>` : c}</td></tr>`).join('')}</tbody></table></section>`; }
+
+// ---------- render ----------
+function render() {
+  renderShell();
+  const V = { analysis: analysisView, 'calc-dash': calcDash, 'crm-dash': crmDash, members: membersView, pass: passView, targets: targetsView, users: usersView, logs: logsView };
+  $('#content').innerHTML = V[view]();
+  document.querySelectorAll('#content [data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
+  if (view === 'analysis') bindAnalysis();
+  document.querySelectorAll('[data-off]').forEach(b => b.onclick = () => { C.office = +b.dataset.off; render(); });
+  document.querySelectorAll('[data-member]').forEach(b => b.onclick = () => { C.member = +b.dataset.member; const m = MEMBERS.find(x => x.id === C.member); C.passName = m.name; C.passOffice = m.office; render(); });
+  if (view === 'pass') {
+    ['p-name', 'p-no'].forEach(id => $('#' + id).oninput = e => { C[id === 'p-name' ? 'passName' : 'passNo'] = e.target.value; fitPass(); });
+    $('#p-office').onchange = e => { C.passOffice = e.target.value; fitPass(); };
+    $('#p-long').onclick = () => { C.passName = 'Example Precision Mechanics and Industrial Components of the Northern Valley Ltd'; $('#p-name').value = C.passName; fitPass(); };
+    $('#p-gen').onclick = () => toast(`pass-${C.passNo || 'draft'}.pptx and .pdf generated (demo: no file is created).`);
+    fitPass();
+  }
+  document.querySelectorAll('[data-target]').forEach(i => i.onchange = () => { const v = parseInt(i.value, 10); if (v > 0) { OFFICES[+i.dataset.target].target = v; render(); toast('Target saved.'); } });
+  document.querySelectorAll('[data-as]').forEach(b => b.onclick = () => { C.as = b.dataset.as; C.api = ''; render(); });
+  const idor = $('#idor'); if (idor) idor.onclick = () => { const r = C.as || 'office'; C.api = PERMS[1][2][r] ? 'HTTP 200 OK\n{ "id": 2231, "company": "Example Logistics Ltd", "office": "Office South", ... }' : 'HTTP 403 Forbidden\n{ "detail": "This record belongs to another office." }'; render(); };
+}
+addEventListener('resize', () => { if (view === 'pass') fitPass(); });
+
+// Link diretti: #analysis #results #calc-dash #crm-dash #members #pass #targets #users #logs (e i vecchi #step-5 #member #roles #crm)
+const alias = { '': 'analysis', results: 'analysis', 'step-5': 'analysis', crm: 'crm-dash', member: 'members', roles: 'users', dashboard: 'crm-dash' };
+const h = location.hash.slice(1); const start = alias[h] ?? h;
+const asRole = new URLSearchParams(location.search).get('role'); if (asRole && ROLES[asRole]) role = asRole;
+if (['users', 'logs'].includes(start) && !asRole) role = 'admin';
+if (['results', 'step-5'].includes(h)) { A.state = 'done'; A.stage = STAGES.length; }
+view = VIEW_MODULE[start] ? start : 'analysis';
+render();
+if (['results', 'step-5'].includes(h) && new URLSearchParams(location.search).has('details')) $('#more').open = true;
+</script>
+</body>
+</html>

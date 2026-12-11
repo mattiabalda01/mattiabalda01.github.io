@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finance Platform: bank statement OCR and CRM - case study</title>
+<meta name="description" content="Internal finance platform: an OCR and document AI engine that reads Italian bank statements and computes savings, plus the CRM, pass generator and roles built around it. Case study and demos with made-up data.">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap"><a class="brand" href="../index.html">Mattia Baldassarre</a><nav class="nav"><a href="../index.html#projects">Projects</a><a href="../index.html#experience">Experience</a><a href="../index.html#contact">Contact</a></nav></div></header>
+
+<main class="wrap case">
+  <p class="eyebrow">Work project · Compagnia delle Opere · 2026</p>
+  <h1>Finance Platform: bank statement OCR and CRM</h1>
+  <p class="lead">An internal web platform for a network of businesses. At its core is an OCR engine that reads business bank statements, digital or scanned, finds the few pages that matter, rebuilds the interest and fee tables and shows a member company how much it would save under the network's banking agreement. Around that core I built the CRM that replaced the shared Excel files, a generator for membership passes and an admin area where each office sees only its own data.</p>
+  <p class="meta"><span>Role: design and full development</span><span>Status: savings calculator in use; CRM and agreements in pre-staging</span><span>Code: private (employer's property)</span></p>
+  <div class="btns"><a class="btn primary" href="../demos/bank-statement-ocr/">Open the demo →</a><a class="btn" href="../demos/bank-statement-ocr/#crm-dash">Jump to the CRM →</a></div>
+  <p class="it" style="margin-top:22px"><strong>In italiano:</strong> piattaforma interna con al centro un motore OCR scritto da zero. Legge gli estratti conto, anche scansionati, trova le pagine delle competenze, ricostruisce le tabelle di interessi e commissioni e calcola il risparmio con la convenzione. Accanto c'è un motore Document AI con un filtro delle pagine per spendere meno. Intorno al calcolo ci sono il gestionale di lead, pass e soci, che ha sostituito gli Excel condivisi, il generatore dei pass e l'amministrazione con permessi per sede.</p>
+
+  <div class="facts">
+    <div class="fact"><b>4</b><span>extraction engines, one output contract</span></div>
+    <div class="fact"><b>~4,700</b><span>lines in the OCR engine</span></div>
+    <div class="fact"><b>140+</b><span>API endpoints</span></div>
+    <div class="fact"><b>200+</b><span>automated tests</span></div>
+  </div>
+
+  <div class="prose">
+    <h2>One platform, four modules</h2>
+    <div class="flow" aria-label="Platform modules">
+      <div class="node"><b>Savings calculator</b><small>OCR engine · the core, in use</small></div><span class="arrow">→ feeds →</span>
+      <div class="node"><b>CRM</b><small>leads · passes · members</small></div>
+      <div class="node"><b>Agreements</b><small>pass generator · email drafts</small></div>
+      <div class="node"><b>Admin</b><small>4 roles · offices · notifications</small></div>
+    </div>
+    <p>The calculator came first, because it answers the question every office asks: "how much would this company save?". Once the analyses existed, the next pain was that leads, passes and members lived in separate Excel files shared between offices. The CRM links them to the same company card, so an analysis, a pass and a membership become one history.</p>
+
+    <h2>The problem</h2>
+    <p>To offer a company better banking conditions, an operator had to read its quarterly statement by hand. These PDFs run to 20-50 pages, but the numbers that matter (overdraft interest, invoice-advance interest, the credit-line fee) sit on one to three pages. Many files are crooked, dark scans. Results then had to be copied into an Excel model and turned into a PDF report.</p>
+
+    <h2>What I built</h2>
+    <ul>
+      <li><b>An OCR engine written from scratch</b> that goes from a messy PDF to clean tables (details below).</li>
+      <li><b>Four interchangeable engines:</b> the local OCR pipeline, a trained Google Document AI extractor, OCR on rented GPUs, and a rules engine for a second bank's layout. All return the same result format, so the savings calculation never changes and engines can be compared on the same file.</li>
+      <li><b>Operator in the loop.</b> Extracted tables are shown with the rows used in the calculation highlighted. Every value can be corrected before recalculating, and a page can be forced by hand.</li>
+      <li><b>Savings and reports:</b>
+        <ul>
+          <li>scenarios across rating bands;</li>
+          <li>automatic detection of the reference-rate month;</li>
+          <li>Excel report filled from a versioned template, then exported to PDF.</li>
+        </ul></li>
+      <li><b>CRM:</b> leads, lead register, passes, pass register and member registry, joined on one company card. It has a dashboard with targets per office, a guided import from the historical Excel files, bulk operations and inline editing.</li>
+      <li><b>Agreements:</b> membership passes generated from a PowerPoint template, in PPTX and PDF. Company name, office and number shrink to fit the real width of the font's characters. Agreement emails are prepared as Outlook drafts, never sent automatically.</li>
+      <li><b>Admin:</b> users with four roles, offices, email settings, notifications and an automatic update of the reference interest rates from an allowed list of HTTPS sources.</li>
+    </ul>
+
+    <h2>How the OCR engine works</h2>
+    <div class="flow" aria-label="OCR pipeline">
+      <div class="node">PDF<small>digital or scanned</small></div><span class="arrow">→</span>
+      <div class="node">Page finder<small>5-strategy cascade</small></div><span class="arrow">→</span>
+      <div class="node">Image prep<small>deskew · adaptive cleanup</small></div><span class="arrow">→</span>
+      <div class="node">OCR<small>RapidOCR · OpenVINO → ONNX</small></div><span class="arrow">→</span>
+      <div class="node">Table rebuild<small>rows by Y · columns by X</small></div><span class="arrow">→</span>
+      <div class="node">Two readings merged<small>tables + text parser</small></div><span class="arrow">→</span>
+      <div class="node">Periods & checks<small>monthly vs quarterly vote</small></div>
+    </div>
+    <ol>
+      <li><b>Find the pages.</b> Each page is scored: points for the right section titles, table headers and amounts in Italian format; penalties for transaction lists, glossaries, loan and info-sheet pages. Strong consecutive pages form a group, widened because tables break across pages. Scans fall back to a quick low-resolution OCR pass, then to position heuristics.</li>
+      <li><b>Prepare the image.</b> Pages are rendered at high resolution. The text angle is measured and corrected only when needed, and noise is estimated before filtering. Contrast and binarisation adapt to how dark the scan is, so pages that already worked are left alone.</li>
+      <li><b>Read with a safety valve.</b> Low-confidence words are dropped, but section keywords are always kept. If the filter would drop most of a page, it keeps the original readings.</li>
+      <li><b>Rebuild the tables.</b> OCR returns words with coordinates and no structure. Words are grouped into rows by vertical position and into columns by clustering horizontal positions, giving one DataFrame per section. Long tables also pull in the next page.</li>
+      <li><b>Two independent readings.</b> Amounts come from the rebuilt tables; descriptions and periods come from a text parser that understands multi-line labels and OCR typos. The two are matched row by row.</li>
+      <li><b>Domain logic.</b>
+        <ul>
+          <li>Over-limit rows are set aside and recomputed.</li>
+          <li>Overdraft and invoice-advance interest are told apart.</li>
+          <li>A three-check majority vote decides whether a statement is monthly or quarterly.</li>
+          <li>Results are marked complete, partial or failed, and failed runs retry automatically on the pages not yet tried.</li>
+        </ul></li>
+    </ol>
+
+    <h2>Keeping cloud costs down</h2>
+    <ul>
+      <li>A free local page filter runs before Document AI, so only the useful pages are sent, with a fallback that respects the API's page limit.</li>
+      <li>The cloud processor is deployed only during office hours or on demand, and undeployed after a period of inactivity.</li>
+      <li>GPUs are rented per job, and an admin page shows which pages would be sent and the estimated cost <i>before</i> spending anything.</li>
+    </ul>
+
+    <h2>Security and privacy</h2>
+    <ul>
+      <li>Four roles from a single permission matrix. Each office sees only its own data, with tests against cross-office access and row-level security on PostgreSQL.</li>
+      <li>Uploaded files are checked (real PDF, size and page limits, Office files checked against zip bombs).</li>
+      <li>Diagnostic logs are off in production, with a test that proves it. Client names are replaced with placeholders before any text reaches an external LLM.</li>
+      <li>CI runs dependency audits, a static security scan, a secret scan and the PostgreSQL/RLS suite, with GitHub Actions pinned to exact versions.</li>
+    </ul>
+
+    <h2>Honest limits</h2>
+    <ul>
+      <li>Keywords and weights are tuned by hand on real layouts; a new bank needs new rules or the trained extractor.</li>
+      <li>Accuracy per field has not been measured yet on a labelled set. Building one is the next step.</li>
+      <li>I also tried a vision-language model (Qwen2.5-VL) and a YOLO layout model on GPUs. The classic pipeline won, so neither went into production.</li>
+    </ul>
+
+    <h2>Tools and why I chose them</h2>
+    <ul>
+      <li><b>Python for the engine:</b> the best ecosystem for PDFs, OCR and tables (PyMuPDF, OpenCV, pandas). The bank logic lives next to the data code.</li>
+      <li><b>PyMuPDF + pdfplumber:</b> PyMuPDF renders pages fast and reads native text; pdfplumber gives precise word positions for the cheap page filter, and its MIT licence is simple for an internal tool.</li>
+      <li><b>RapidOCR on ONNX Runtime / OpenVINO:</b> a good OCR model that runs on an ordinary office CPU, with no GPU and no data leaving the building. OpenVINO speeds it up on Intel chips, with ONNX as the fallback.</li>
+      <li><b>Rebuilding tables myself instead of a generic table detector:</b> bank tables break across pages and mix text and numbers on different rows. Clustering word positions gave me control over each of those cases.</li>
+      <li><b>Google Document AI as a second engine:</b> a trained extractor for the hardest layouts. It costs money per page, which is why the free local filter sends it only the useful pages.</li>
+      <li><b>FastAPI:</b> typed requests and responses with Pydantic, automatic API docs, and it is fast to write. That matters with 140+ endpoints.</li>
+      <li><b>Next.js + React + TypeScript:</b> a real multi-page app with tables, charts and forms. TypeScript catches mistakes in the shared data shapes.</li>
+      <li><b>SQLite locally, PostgreSQL with row-level security in the cloud:</b> SQLite needs no server in the office. PostgreSQL RLS enforces "each office sees only its own rows" in the database itself, not just in the code.</li>
+      <li><b>openpyxl on the existing Excel templates:</b> the office already trusted those templates and their formulas. Filling them in keeps the reports familiar and checkable.</li>
+      <li><b>GitHub Actions with security checks:</b> dependency audits, a static scan and a secret scan run on every change, because this code handles financial documents.</li>
+    </ul>
+
+    <h2>Stack</h2>
+    <div class="stack"><span>Python 3.12</span><span>FastAPI</span><span>PyMuPDF · pdfplumber</span><span>RapidOCR · ONNX · OpenVINO</span><span>OpenCV</span><span>pandas</span><span>Google Document AI</span><span>RunPod</span><span>Next.js 16 · React 19 · TypeScript</span><span>SQLite · PostgreSQL / Supabase</span><span>openpyxl · python-pptx</span><span>Recharts</span><span>Docker · Cloud Run</span><span>GitHub Actions</span></div>
+
+    <p class="note" style="margin-top:28px">The source code and the agreement's conditions belong to my employer and stay private. The demos use an invented bank, offices, companies and numbers. I'm happy to go through the real pipeline in an interview.</p>
+  </div>
+</main>
+
+<footer><div class="wrap"><a href="../index.html">← All projects</a></div></footer>
+</body>
+</html>

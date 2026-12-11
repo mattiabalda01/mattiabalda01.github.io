@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo - Webinar email automation</title>
+<meta name="description" content="Interactive demo with made-up data: the webinar workspace that reads a poster, picks up sign-ups and sends confirmations and reminders after a human approval.">
+<style>
+  /* Demo ricostruita da zero: stessa struttura dell'app vera, palette neutra. */
+  :root { color-scheme: light; --ink: #2a2433; --muted: #645b6e; --line: #e6dfe5; --accent: #b8325a; --accent-soft: #fdf1f4; --accent-line: #efc3d0; --soft: #f7f4f6; --danger: #a32b26; --ok: #24613b; --ok-bg: #e9f3ed; --amber: #79550a; --amber-bg: #fff3d9; font-family: 'Segoe UI', system-ui, sans-serif; font-size: 15px; color: var(--ink); background: #fff; }
+  * { box-sizing: border-box; } body { margin: 0; } button, input, select, textarea { font: inherit; color: inherit; } button, summary { cursor: pointer; } [hidden] { display: none !important; }
+  :focus-visible { outline: 3px solid #e8a3b8; outline-offset: 2px; } main:focus { outline: none; }
+  h1, h2, h3, p { margin: 0; } h1 { font-size: 34px; line-height: 1.2; letter-spacing: -.5px; font-weight: 650; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  @keyframes in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  .demo-bar { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 7px 18px; background: #1d1824; color: #c9bfcf; font-size: 13px; }
+  .demo-bar a { color: #fff; font-weight: 600; text-decoration: none; }
+  .app-header { max-width: 1040px; margin: auto; min-height: 76px; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; border-bottom: 1px solid var(--line); }
+  .brand { display: flex; gap: 10px; align-items: baseline; font-size: 21px; color: var(--ink); text-decoration: none; }
+  .brand strong { font-weight: 800; letter-spacing: -.5px; } .brand span { color: #c4bac8; font-weight: 300; }
+  .header-actions { display: flex; align-items: center; gap: 10px; }
+  .runtime-state { font-size: 12px; color: #187542; display: inline-flex; gap: 6px; align-items: center; }
+  .runtime-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  main { max-width: 936px; margin: auto; padding: 48px 24px 0; }
+  main > * { animation: in .25s ease-out both; }
+  .intro { margin-bottom: 28px; } .intro h1 { margin-top: 6px; } .intro p { color: var(--muted); margin-top: 10px; max-width: 64ch; }
+  .field-note { font-size: 13px; color: var(--muted); line-height: 1.55; }
+  .button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 9px 15px; border: 1px solid transparent; border-radius: 6px; font-size: 15px; font-weight: 600; text-decoration: none; background: none; }
+  .button.primary { background: var(--accent); color: #fff; } .button.primary:hover:not(:disabled) { background: #9c2a4c; }
+  .button.secondary { border-color: var(--line); background: #fff; color: var(--ink); } .button.secondary:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  .button.subtle { color: var(--accent); padding-inline: 8px; } .button.subtle:hover:not(:disabled) { background: var(--accent-soft); }
+  .button:disabled { opacity: .45; cursor: not-allowed; }
+  .back-button { margin: 0 0 24px -8px; }
+  .field { display: flex; flex-direction: column; gap: 7px; margin-bottom: 20px; min-width: 0; }
+  .field label { font-size: 14px; font-weight: 600; }
+  .field input { min-height: 44px; padding: 9px 12px; border: 1px solid #cfc5cd; border-radius: 6px; background: #fff; width: 100%; }
+  .field input[aria-invalid="true"] { border-color: var(--danger); background: #fffafa; }
+  .field-error { font-size: 12px; color: var(--danger); }
+  .date-fields { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 14px; }
+  details.fold { border-top: 1px solid var(--line); }
+  details.fold > summary { list-style: none; font-weight: 600; padding: 16px 25px 16px 0; position: relative; display: flex; justify-content: space-between; gap: 12px; }
+  details.fold > summary::-webkit-details-marker { display: none; }
+  details.fold > summary::after { content: '+'; position: absolute; right: 3px; color: var(--muted); font-weight: 400; font-size: 20px; line-height: 1.2; }
+  details.fold[open] > summary::after { content: '–'; }
+
+  /* Aree */
+  .module-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin: 40px 0 80px; }
+  .module-choice { display: grid; grid-template-columns: 48px minmax(0, 1fr); column-gap: 16px; row-gap: 6px; text-align: left; align-items: center; padding: 32px 20px; border: 1px solid var(--line); border-radius: 8px; background: #fff; transition: border-color .15s, background .15s, transform .15s; }
+  .module-choice:hover { border-color: var(--accent); background: var(--soft); transform: translateY(-2px); }
+  .module-choice strong { font-size: 23px; font-weight: 650; }
+  .module-choice > span:last-child { font-size: 14px; color: var(--muted); grid-column: 2; }
+  .module-symbol { grid-row: 1 / 3; display: grid; place-items: center; width: 48px; height: 60px; background: var(--accent); color: #fff; font-size: 32px; font-weight: 650; border-radius: 4px; }
+  .module-symbol.dark { background: var(--ink); } .module-symbol.alt { background: #6b4f8f; }
+  .trial-banner { display: flex; align-items: center; gap: 10px; padding: 14px 0; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  .trial-banner::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
+
+  /* Elenco */
+  .home-heading { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+  .views { display: flex; gap: 30px; margin: 26px 0 8px; border-bottom: 1px solid var(--line); }
+  .view { border: 0; border-bottom: 3px solid transparent; padding: 13px 0; background: none; color: var(--muted); font-weight: 600; min-height: 48px; display: inline-flex; gap: 8px; align-items: center; }
+  .view[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+  .view .count { font-size: 12px; min-width: 22px; padding: 1px 6px; border-radius: 12px; background: var(--soft); color: var(--muted); text-align: center; }
+  .view[aria-selected="true"] .count { background: var(--accent-soft); color: var(--accent); }
+  .group-heading { display: flex; align-items: baseline; gap: 10px; padding: 28px 0 8px; }
+  .group-heading h2 { font-size: 16px; font-weight: 600; } .group-heading span { font-size: 13px; color: var(--muted); }
+  .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 28px; align-items: center; padding: 24px 0; border-bottom: 1px solid var(--line); }
+  .row h3 { font-size: 18px; line-height: 1.45; font-weight: 600; }
+  .row-status { display: block; font-size: 13px; margin-top: 9px; color: var(--muted); }
+  .row-status[data-tone="attention"] { color: var(--danger); font-weight: 600; } .row-status[data-tone="pending"] { color: #785514; } .row-status[data-tone="active"] { color: var(--ok); }
+  .row .button { min-width: 98px; }
+
+  /* Procedura guidata */
+  .wizard-title { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-bottom: 22px; }
+  .save-status { font-size: 13px; color: var(--muted); text-align: right; line-height: 1.5; }
+  .wizard-progress { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 0; margin: 0 0 34px; border-bottom: 1px solid var(--line); }
+  .step-btn { display: flex; align-items: center; gap: 10px; width: 100%; padding: 14px 8px 17px; border: 0; border-bottom: 3px solid transparent; background: none; text-align: left; font-size: 14px; font-weight: 600; color: var(--muted); min-height: 54px; }
+  .step-btn[aria-current="step"] { color: var(--accent); border-bottom-color: var(--accent); }
+  .step-num { width: 26px; min-width: 26px; height: 26px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 50%; font-size: 12px; }
+  .step-btn[aria-current="step"] .step-num { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .step-btn[data-done="true"] .step-num { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); }
+  .stage-heading { margin-bottom: 25px; } .stage-heading h2 { font-size: 24px; letter-spacing: -.35px; } .stage-heading p { margin-top: 8px; color: var(--muted); }
+  .webinar-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 36px; }
+  .document-entry { border: 1px solid var(--line); border-radius: 6px; padding: 25px 20px; background: var(--soft); align-self: start; }
+  .document-entry svg { width: 38px; height: 45px; color: var(--accent); margin-bottom: 18px; }
+  .document-entry h3 { font-size: 17px; margin-bottom: 8px; } .document-entry .button { margin-top: 18px; width: 100%; }
+  .poster { margin-top: 16px; border-radius: 6px; overflow: hidden; aspect-ratio: 3/4; background: linear-gradient(160deg, #2a2433, #6b4f8f 60%, #b8325a); color: #fff; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; font-size: 11px; position: relative; }
+  .poster b { font-size: 17px; line-height: 1.15; display: block; margin-bottom: 6px; }
+  .poster.scan::after { content: ""; position: absolute; left: 0; right: 0; height: 30%; background: linear-gradient(180deg, transparent, #ffffff55, transparent); animation: scan .9s linear infinite; }
+  @keyframes scan { from { top: -30%; } to { top: 100%; } }
+  .xlog { margin-top: 14px; font: 11.5px/1.55 Consolas, monospace; background: #1d1824; color: #e6dbe9; border-radius: 6px; padding: 10px 12px; white-space: pre-wrap; }
+  .filled { animation: flash 1.2s ease-out; } @keyframes flash { from { background: var(--accent-soft); border-color: var(--accent); } }
+  .wizard-nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 22px 0; margin-top: 18px; border-top: 1px solid var(--line); }
+  .sender { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+  .sender label { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+  .sender label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+  .sender input { accent-color: var(--accent); order: 3; margin-left: auto; }
+  .sender .sym { width: 30px; height: 30px; border-radius: 4px; display: grid; place-items: center; background: var(--ink); color: #fff; font-weight: 700; flex: none; }
+  .sender small { display: block; color: var(--muted); font-size: 12px; }
+  .source { display: flex; gap: 14px; align-items: center; padding: 16px; border: 1px solid var(--line); border-radius: 8px; }
+  .source .sheet { width: 36px; height: 44px; border-radius: 4px; background: #2f7d4f; color: #fff; display: grid; place-items: center; font-size: 11px; font-weight: 700; flex: none; }
+  .recipient { display: grid; grid-template-columns: 24px 1fr auto; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .recipient input { accent-color: var(--accent); width: 17px; height: 17px; }
+  .pill { display: inline-block; font-size: 12px; font-weight: 600; background: var(--soft); color: var(--muted); padding: 4px 9px; border-radius: 4px; white-space: nowrap; }
+  .pill.ok { background: var(--ok-bg); color: var(--ok); } .pill.amber { background: var(--amber-bg); color: var(--amber); } .pill.red { background: #faeceb; color: var(--danger); } .pill.acc { background: var(--accent-soft); color: var(--accent); }
+  .msg-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+  .tabs-mini { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tabs-mini button { border: 1px solid var(--line); background: #fff; border-radius: 99px; padding: 5px 12px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .tabs-mini button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+  .mail { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; box-shadow: 0 8px 24px #2a243312; }
+  .mail .hdr { padding: 12px 16px; background: var(--soft); font-size: 13px; color: var(--muted); line-height: 1.7; border-bottom: 1px solid var(--line); }
+  .mail .hdr b { color: var(--ink); }
+  .mail .body { padding: 20px 22px; font-size: 14px; line-height: 1.6; }
+  .mail .body p { margin-bottom: 10px; }
+  .mail .box { border-left: 3px solid var(--accent); background: var(--soft); padding: 10px 14px; margin: 12px 0; }
+  .mail .join { display: inline-block; background: var(--accent); color: #fff; padding: 9px 16px; border-radius: 6px; font-weight: 600; margin: 4px 0 10px; }
+  .mail .att { display: inline-flex; gap: 6px; font-size: 12px; border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; color: var(--muted); }
+  .tokens { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0 6px; }
+  .tokens button { border: 1px dashed var(--accent-line); background: var(--accent-soft); color: var(--accent); font-size: 12px; border-radius: 4px; padding: 3px 8px; }
+  .slots { border-top: 1px solid var(--line); }
+  .slot { display: grid; grid-template-columns: 112px 1fr; gap: 14px; padding: 13px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .slot .when { font: 600 13px Consolas, monospace; color: var(--ink); }
+  .slot .why { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .slot .moved { color: var(--amber); font-weight: 600; font-size: 12px; }
+  .check-list { list-style: none; padding: 0; margin: 0 0 20px; border-top: 1px solid var(--line); }
+  .check-list li { display: flex; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .check-list li span:first-child { color: var(--muted); } .check-list li strong { text-align: right; }
+  .launch { background: var(--soft); border-left: 4px solid var(--accent); padding: 22px 24px; display: flex; justify-content: space-between; align-items: center; gap: 24px; }
+  .launch h3 { font-size: 18px; } .launch p { color: var(--muted); font-size: 14px; margin-top: 6px; }
+
+  /* Dettaglio evento */
+  .detail-priority { display: flex; align-items: center; justify-content: space-between; gap: 30px; background: var(--soft); border-left: 4px solid var(--accent); padding: 27px 30px; margin: 26px 0 0; min-height: 150px; }
+  .detail-priority h2 { font-size: 25px; font-weight: 600; letter-spacing: -.25px; line-height: 1.35; max-width: 29ch; }
+  .detail-priority p { font-size: 14px; color: var(--muted); margin-top: 9px; max-width: 58ch; }
+  .detail-priority .eyebrow { font-size: 12px; font-weight: 600; color: var(--accent); margin: 0 0 8px; text-transform: uppercase; letter-spacing: .06em; }
+  .detail-priority[data-tone="ready"] { background: #f4f8f5; border-color: #34735a; } .detail-priority[data-tone="ready"] .eyebrow { color: #286349; }
+  .detail-priority[data-tone="amber"] { background: #fff8ec; border-color: #a47628; } .detail-priority[data-tone="amber"] .eyebrow { color: #835c1c; }
+  .detail-overview { display: flex; flex-wrap: wrap; gap: 10px 23px; padding: 20px 0; margin-bottom: 6px; font-size: 13px; color: var(--muted); }
+  .detail-overview strong { color: var(--ink); }
+  .resources { border-top: 1px solid var(--line); }
+  .resources article { display: flex; justify-content: space-between; align-items: center; gap: 25px; padding: 18px 0; border-bottom: 1px solid var(--line); }
+  .resources h3 { font-size: 16px; } .resources p { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  table.log { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 12px; }
+  table.log th { text-align: left; color: var(--muted); font-weight: 600; font-size: 12px; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); }
+  table.log td { padding: 11px 10px 11px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .page-footer { display: flex; justify-content: space-between; gap: 18px; padding: 28px 0 40px; margin-top: 70px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  dialog { width: min(600px, calc(100% - 32px)); border: 1px solid var(--line); border-radius: 10px; padding: 26px; box-shadow: 0 18px 70px #2a243326; color: var(--ink); }
+  dialog::backdrop { background: #2a243355; }
+  .dialog-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; } .dialog-heading h2 { font-size: 22px; }
+  .confirm-list { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; font-size: 14px; } .confirm-list input { accent-color: var(--accent); width: 17px; height: 17px; margin-top: 2px; }
+  .toast { position: fixed; right: 22px; bottom: 22px; width: 370px; max-width: calc(100vw - 30px); background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 10px; box-shadow: 0 14px 40px #2a243326; padding: 14px 16px; font-size: 13px; line-height: 1.5; z-index: 20; animation: in .2s ease-out both; }
+  .toast strong { display: block; font-size: 14px; margin-bottom: 4px; } .toast small { display: block; color: var(--muted); margin-bottom: 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+  @media (max-width: 760px) { .module-grid, .webinar-layout, .msg-layout, .sender { grid-template-columns: 1fr; } .wizard-progress { grid-template-columns: repeat(2, minmax(0, 1fr)); } .date-fields { grid-template-columns: 1fr 1fr; } h1 { font-size: 28px; } .detail-priority, .launch { flex-direction: column; align-items: flex-start; } }
+</style>
+</head>
+<body>
+<div class="demo-bar"><a href="../../projects/webinar-automation.html">← Case study</a><span>Interactive demo · webinars, people and addresses are made up · neutral colours · nothing is sent · the real app runs on an office PC and is in Italian</span></div>
+<header class="app-header">
+  <a class="brand" href="#areas" data-nav="areas" aria-label="Office webinar, home"><strong>office</strong><span>/</span>webinar</a>
+  <div class="header-actions"><span class="runtime-state" role="status">Program running</span><button class="button subtle" id="open-settings">Settings</button></div>
+</header>
+<main id="main" tabindex="-1"></main>
+<div style="max-width:936px;margin:auto;padding:0 24px"><footer class="page-footer"><span>office / webinar</span><span>Your workspace</span></footer></div>
+
+<dialog id="settings" aria-labelledby="settings-title">
+  <div class="dialog-heading"><h2 id="settings-title">Settings</h2><button class="button subtle" id="close-settings" aria-label="Close settings">×</button></div>
+  <p class="field-note">Accounts are set once per area: each area sends from its own Outlook account, picked exactly. The Google key is stored encrypted for the Windows user.</p>
+  <details class="fold" open><summary>Notifications on the PC</summary>
+    <label class="confirm-list"><input type="checkbox" checked>Turn on PC notifications</label>
+    <label class="confirm-list"><input type="checkbox">Also notify when a sending phase completes</label>
+    <label class="confirm-list"><input type="checkbox" checked>Day summary at 17:40, Monday to Friday</label>
+    <p style="padding-bottom:16px"><button class="button secondary" id="show-1740">Show today’s 17:40 summary</button></p>
+  </details>
+  <details class="fold"><summary>When does the program work?</summary><p class="field-note" style="padding-bottom:16px">It reads the sign-up sheets every minute while the PC is on. If the PC was off, missed sends are recovered at the next start, without duplicates and never after the webinar has started.</p></details>
+</dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const pad = n => String(n).padStart(2, '0');
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const LONGDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const fmt = d => `${DAYS[d.getDay()]} ${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const longDate = iso => { const d = new Date(iso + 'T12:00'); return `${LONGDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`; };
+function toast(title, text, small = '') {
+  document.querySelectorAll('.toast').forEach(t => t.remove());
+  const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status');
+  t.innerHTML = `${small ? `<small>${esc(small)}</small>` : ''}<strong>${esc(title)}</strong>${esc(text)}`;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 5500);
+}
+
+// Dati inventati
+const DEMO_TITLE = 'Sustainability reporting for small businesses';
+const DEMO_LINK = 'https://meet.example.com/abc-defg';
+const AREAS = { partner: { letter: 'P', name: 'Partner', cls: '', count: '2 webinars to do · 3 scheduled' }, finance: { letter: 'F', name: 'Finance', cls: 'dark', count: '1 to do · 1 scheduled' }, events: { letter: 'E', name: 'Partner events', cls: 'alt', count: '1 event scheduled' } };
+const LIST = [
+  { id: 'new', title: DEMO_TITLE, when: 'Mon 11 January 2027 · 17:00', view: 'todo', status: 'Draft · to complete', tone: 'attention', group: 'Next week' },
+  { id: 'b', title: 'Cash flow planning in 60 minutes', when: 'Thu 21 January 2027 · 11:00', view: 'scheduled', status: 'Scheduled · 27 sign-ups · next send Tue 19/01 09:00', tone: 'active', group: 'Later' },
+  { id: 'c', title: 'Tax credits for training: what changes', when: 'Tue 15 December 2026 · 15:00', view: 'archive', status: 'Completed · 63 attended of 88 · follow-up sent', tone: '', group: 'December' },
+  { id: 'd', title: 'Invoices and payments: the new rules', when: 'Wed 2 December 2026 · 17:00', view: 'archive', status: 'Completed · 41 attended of 57', tone: '', group: 'December' }
+];
+const REG = ['Anna', 'Marco', 'Sara', 'Luca', 'Giulia', 'Paolo'].map((n, i) => ({ name: n + ' Demo', email: `${n.toLowerCase()}.registrant@example.com`, sel: true, sent: i === 3 }));
+
+const S = { view: 'areas', area: 'finance', tab: 'todo', step: 0, done: [false, false, false, false], reading: false, extracted: false, xlog: '', title: '', date: '2027-01-11', start: '17:00', end: '18:00', link: '', speaker: '', sheet: false, msg: 'confirm', clash: true, approved: false, paused: false, log: [] };
+
+function go(v, extra = {}) { Object.assign(S, extra, { view: v }); history.replaceState(null, '', '#' + (v === 'wizard' ? 'wizard-' + (S.step + 1) : v)); render(); $('#main').focus({ preventScroll: true }); scrollTo(0, 0); }
+document.querySelectorAll('[data-nav]').forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.nav); });
+$('#open-settings').onclick = () => $('#settings').showModal();
+$('#close-settings').onclick = () => $('#settings').close();
+$('#show-1740').onclick = () => { $('#settings').close(); summary1740(); };
+function summary1740() { toast('Webinar · day summary', '2 confirmations sent today, 1 to verify in the Sent folder. Tomorrow 09:00: Reminder 1 for “' + DEMO_TITLE + '” (moved from Saturday).', 'Windows notification · 17:40'); }
+
+// ---------- Aree ----------
+function areasView() {
+  return `<section><div class="intro"><h1 tabindex="-1">Webinars and events</h1><p>Choose the area to work in.</p><p class="field-note" style="margin-top:6px">Updated a few seconds ago.</p></div>
+    <div class="module-grid">${Object.entries(AREAS).map(([k, a]) => `<button class="module-choice" data-area="${k}"><span class="module-symbol ${a.cls}" aria-hidden="true">${a.letter}</span><strong>${a.name}</strong><span>${a.count}</span></button>`).join('')}</div>
+    <p class="trial-banner">Demo: only the Finance area holds webinars. Every name and address is made up.</p></section>`;
+}
+// ---------- Elenco ----------
+function listView() {
+  const a = AREAS[S.area], fin = S.area === 'finance';
+  const n = LIST[0];
+  if (S.approved) Object.assign(n, { view: 'scheduled', status: S.paused ? 'Paused · nothing will be sent' : 'Active · 41 sign-ups · next send Fri 08/01 09:00', tone: S.paused ? 'pending' : 'active' });
+  else if (S.extracted) Object.assign(n, { status: S.link ? 'Draft · ready to check' : 'Draft · poster read, link to join missing' });
+  const items = fin ? LIST.filter(x => x.view === S.tab) : [];
+  const cnt = v => fin ? LIST.filter(x => x.view === v).length : 0;
+  const groups = [...new Set(items.map(x => x.group))];
+  return `<section><button class="button subtle back-button" data-nav="areas">← All areas</button>
+    <div class="home-heading"><h1 tabindex="-1">${a.name}</h1><button class="button primary" id="new-webinar" ${fin && !S.approved ? '' : 'disabled'}>New webinar</button></div>
+    <div class="views" role="tablist" aria-label="Webinar views">${[['todo', 'To do'], ['scheduled', 'Scheduled'], ['archive', 'Archive']].map(([v, l]) => `<button class="view" role="tab" data-tab="${v}" aria-selected="${S.tab === v}">${l} <span class="count">${cnt(v)}</span></button>`).join('')}</div>
+    ${items.length ? groups.map(g => { const gi = items.filter(x => x.group === g); return `<div class="group-heading"><h2>${g}</h2><span>${gi.length} webinar${gi.length > 1 ? 's' : ''}</span></div>` + gi.map(x => `<div class="row"><div><h3>${esc(x.title)}</h3><p class="field-note" style="margin-top:6px">${x.when}</p><span class="row-status" data-tone="${x.tone}">${x.status}</span></div><button class="button secondary" data-open="${x.id}">${x.view === 'todo' ? 'Continue' : 'Open'}</button></div>`).join(''); }).join('')
+      : `<div style="padding:40px 0;color:var(--muted)"><p>${fin ? 'Nothing here right now.' : 'This area is empty in the demo: open Finance.'}</p></div>`}</section>`;
+}
+// ---------- Procedura guidata ----------
+const STEPS = ['The webinar', 'Sign-ups', 'Messages and times', 'One last check'];
+function wizardView() {
+  const st = S.step;
+  return `<section><button class="button subtle back-button" data-nav="list">← All webinars</button>
+    <div class="wizard-title"><div class="intro" style="margin:0"><p class="field-note" style="margin:0">Finance · webinar</p><h1 tabindex="-1">${esc(S.title || 'New webinar')}</h1></div><div class="save-status">Draft saved automatically<br>${S.extracted ? 'a few seconds ago' : 'nothing to save yet'}</div></div>
+    <nav aria-label="Webinar creation"><ol class="wizard-progress">${STEPS.map((l, i) => `<li><button class="step-btn" data-step="${i}" ${i === st ? 'aria-current="step"' : ''} data-done="${S.done[i]}"><span class="step-num">${S.done[i] && i !== st ? '✓' : i + 1}</span>${l}</button></li>`).join('')}</ol></nav>
+    ${[stepWebinar, stepSignups, stepMessages, stepCheck][st]()}
+    <div class="wizard-nav"><button class="button subtle" id="w-back" ${st === 0 ? 'disabled' : ''}>Back</button>${st < 3 ? '<button class="button primary" id="w-next">Continue</button>' : ''}</div></section>`;
+}
+function stepWebinar() {
+  const miss = S.extracted && !S.link, fl = S.justFilled ? 'filled' : '';
+  return `<div class="stage-heading"><h2 tabindex="-1">The webinar</h2><p>Start from the poster: the app reads it and fills the fields. You check them.</p></div>
+    <div class="webinar-layout"><aside class="document-entry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>
+      <h3>Have a poster?</h3><p class="field-note">PDF or image. Title, date, time, speaker and link are read from it, and the four email drafts are written.</p>
+      <button class="button secondary" id="read-poster" ${S.reading ? 'disabled' : ''}>${S.reading ? 'Reading…' : S.extracted ? 'Read it again' : 'Upload poster'}</button>
+      ${S.extracted || S.reading ? `<div class="poster ${S.reading ? 'scan' : ''}" aria-label="Made-up poster"><span>FINANCE AREA · FREE WEBINAR</span><span><b>${DEMO_TITLE}</b>Mon 11 January · 17:00-18:00<br>with a demo speaker, chartered accountant</span><span>Sign up on the website</span></div>` : ''}
+      ${S.xlog ? `<div class="xlog">${esc(S.xlog)}</div>` : ''}</aside>
+    <section aria-label="Webinar data">
+      <div class="sender" role="radiogroup" aria-label="Sender"><label><span class="sym">F</span><span><strong>Finance</strong><small>Finance area account</small></span><input type="radio" name="snd" checked></label><label><span class="sym" style="background:var(--accent)">P</span><span><strong>Partner</strong><small>Partner area account</small></span><input type="radio" name="snd"></label></div>
+      <div class="field"><label for="f-title">Webinar title</label><input id="f-title" class="${fl}" value="${esc(S.title)}" placeholder="Read from the poster, or type it"></div>
+      <div class="date-fields"><div class="field"><label for="f-date">Date</label><input type="date" id="f-date" class="${fl}" value="${S.date}"></div><div class="field"><label for="f-start">Start</label><input type="time" id="f-start" class="${fl}" value="${S.start}"></div><div class="field"><label for="f-end">End</label><input type="time" id="f-end" class="${fl}" value="${S.end}"></div></div>
+      <p class="field-note" style="margin:-12px 0 20px">Italian time · Europe/Rome</p>
+      <div class="field"><label for="f-link">Link to join</label><input id="f-link" value="${esc(S.link)}" placeholder="https://…" ${miss ? 'aria-invalid="true" aria-describedby="link-err"' : ''}>${miss ? '<span class="field-error" id="link-err">Not on the poster: add it by hand. Zoom, Teams and Meet links are recognised.</span>' : ''}</div>
+      <div class="field"><label for="f-speaker">Speaker</label><input id="f-speaker" class="${fl}" value="${esc(S.speaker)}"></div>
+      <button class="button subtle" id="outlook">Look again in Outlook</button></section></div>`;
+}
+function stepSignups() {
+  const n = REG.filter(r => r.sel).length;
+  return `<div class="stage-heading"><h2 tabindex="-1">Sign-ups</h2><p>Pick the Google Sheet the sign-up form writes to. New rows are read every minute.</p></div>
+    ${S.sheet ? `<div class="source"><span class="sheet">XLS</span><div style="flex:1"><strong>Sign-ups · ${DEMO_TITLE}</strong><p class="field-note">Google Sheet · tab “Form responses 1” · 41 rows · read 20 seconds ago</p></div><button class="button subtle" id="reread">Read sign-ups again</button></div>
+      <details class="fold" open style="margin-top:18px"><summary><span>Check sign-ups</span><span class="field-note" style="font-weight:400">${n} shown selected · 35 more not shown</span></summary>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px"><button class="button subtle" id="sel-all">Select all</button><button class="button subtle" id="sel-none">Deselect all</button><button class="button subtle" id="mark-sent">Confirmation already sent to the selected</button></div>
+        ${REG.map((r, i) => `<label class="recipient"><input type="checkbox" data-reg="${i}" ${r.sel ? 'checked' : ''}><span><strong>${r.name}</strong> <span class="field-note">${r.email}</span></span>${r.sent ? '<span class="pill ok">confirmation already sent</span>' : '<span class="pill">confirmation to send</span>'}</label>`).join('')}
+        <p class="field-note" style="padding:12px 0">Duplicates by email are merged; a row without a valid address is shown, never sent. “Already sent” covers people confirmed by hand before the app took over.</p></details>`
+      : `<div class="source"><span class="sheet">XLS</span><div style="flex:1"><strong>Choose a sheet</strong><p class="field-note">The sheet is shared with the program’s service account, read-only.</p></div><button class="button secondary" id="pick-sheet">Use this sheet</button></div>`}`;
+}
+function schedule() {
+  const [y, m, dd] = S.date.split('-').map(Number), [hh, mm] = S.start.split(':').map(Number);
+  const start = new Date(y, m - 1, dd, hh, mm), rows = [[null, 'Confirmation', 'Within a minute of each new sign-up, with the calendar file.']];
+  const r1 = new Date(y, m - 1, dd - 2, 9, 0); let w1 = 'Two days before, in the 09:00 slot.', mv1 = false;
+  if (r1.getDay() === 6) { r1.setDate(r1.getDate() - 1); w1 = 'Two days before falls on a Saturday, so it moves to Friday.'; mv1 = true; }
+  else if (r1.getDay() === 0) { r1.setDate(r1.getDate() + 1); w1 = 'Two days before falls on a Sunday, so it moves to Monday.'; mv1 = true; }
+  rows.push([r1, 'Reminder 1', w1, mv1]);
+  let r2 = new Date(start - 3600000), w2 = 'One hour before.', mv2 = false;
+  if (S.clash && r2.getHours() === 16 && r2.getMinutes() === 0) { r2 = new Date(r2 - 300000); w2 = 'One hour before, 5 minutes earlier so it does not overlap another webinar’s sends (maximum shift: 5 minutes).'; mv2 = true; }
+  rows.push([r2, 'Reminder 2', w2, mv2]);
+  rows.push([new Date(start - 600000), '“Starting now!”', 'Ten minutes before, with the join link on top.']);
+  rows.push([new Date(y, m - 1, dd + 2, 9, 0), 'Follow-up (optional)', 'Two days after: one text for who attended, one for who missed it, from the attendance file.']);
+  return rows;
+}
+function mailPreview() {
+  const t = S.title || DEMO_TITLE;
+  const M = { confirm: [`You're registered: ${t}`, 'thank you for signing up. Here are the details:', true], r1: [`In two days: ${t}`, 'a quick reminder: the webinar is in two days. The link is below.', true], r2: [`In one hour: ${t}`, 'we start in one hour. Keep this email at hand.', false], now: [`We're starting: ${t}`, 'we are starting now. Join from the button below.', false] }[S.msg];
+  return `<div class="mail"><div class="hdr">From: <b>Finance area</b> &lt;finance@example.org&gt;<br>To: <b>anna.registrant@example.com</b> · one email per person<br>Subject: <b>${esc(M[0])}</b></div>
+    <div class="body"><p>Hello <b>Anna</b>,</p><p>${M[1]}</p><div class="box"><b>${esc(t)}</b><br>${longDate(S.date)}, ${S.start}-${S.end} (Rome time)<br>Online</div>
+    <p><span class="join">Join the webinar</span></p>${M[2] ? `<span class="att">📅 webinar-${S.date}.ics</span>` : ''}<p style="margin-top:14px;color:var(--muted);font-size:12px">Finance area · demo signature</p></div></div>`;
+}
+function stepMessages() {
+  return `<div class="stage-heading"><h2 tabindex="-1">Messages and times</h2><p>Four emails drafted from the poster. Change them if you want; the times follow fixed rules.</p></div>
+    <div class="msg-layout"><div><div class="tabs-mini" role="group" aria-label="Message">${[['confirm', 'Confirmation'], ['r1', 'Two days before'], ['r2', 'One hour before'], ['now', 'Starting now']].map(([k, l]) => `<button data-msg="${k}" aria-pressed="${S.msg === k}">${l}</button>`).join('')}</div>${mailPreview()}
+      <div class="tokens" aria-label="Fields you can insert">${['Name', 'Webinar', 'Date', 'Time', 'Link'].map(t => `<button data-token="${t}">{${t}}</button>`).join('')}</div>
+      <div style="display:flex;gap:4px;flex-wrap:wrap"><button class="button subtle" id="edit-text">Edit text</button><button class="button subtle" id="test-mail">Test email</button><button class="button subtle" id="check-ics">Check calendar invite</button></div></div>
+      <div><h3 style="font-size:16px;margin-bottom:10px">When the emails go out</h3><div class="slots">${schedule().map(([d, w, why, mv]) => `<div class="slot"><span class="when">${d ? fmt(d) : 'on sign-up'}</span><span><b>${w}</b>${mv ? ' <span class="moved">· moved</span>' : ''}<span class="why">${why}</span></span></div>`).join('')}</div>
+        <label class="confirm-list"><input type="checkbox" id="clash" ${S.clash ? 'checked' : ''}>Another webinar sends at 16:00 that day</label>
+        <details class="fold"><summary>How are the times chosen?</summary><p class="field-note" style="padding-bottom:14px">Fixed rules, no AI: reminders never fall on a weekend and never pile up on another webinar’s sends. The AI only reads the poster and drafts the texts.</p></details></div></div>`;
+}
+function stepCheck() {
+  const issues = [!S.title && 'the title is empty', !S.link && 'the link to join is missing', !S.sheet && 'no sign-up sheet chosen'].filter(Boolean);
+  const moved = schedule()[1][3];
+  return `<div class="stage-heading"><h2 tabindex="-1">One last check</h2><p>Nothing leaves until you approve. After approval the texts are frozen.</p></div>
+    <ul class="check-list"><li><span>Webinar</span><strong>${esc(S.title || '-')}</strong></li><li><span>When</span><strong>${longDate(S.date)}, ${S.start}-${S.end}</strong></li><li><span>Sender</span><strong>Finance area · its own Outlook account</strong></li><li><span>Sign-ups</span><strong>${S.sheet ? `41 · ${REG.filter(r => r.sent).length} confirmation already sent` : '-'}</strong></li><li><span>Messages</span><strong>4 emails${moved ? ' · Reminder 1 moved off the weekend' : ''}</strong></li><li><span>Link</span><strong>${S.link ? esc(S.link) : '<span class="pill red">missing</span>'}</strong></li></ul>
+    ${issues.length ? `<p class="field-note" style="color:var(--danger);margin-bottom:16px">Before activating: ${issues.join(' · ')}. Go back to fix it.</p>` : ''}
+    <div class="launch"><div><h3>Check and activate</h3><p>Confirmations start within a minute for each sign-up. You can pause at any time; nothing already sent is sent twice.</p></div><button class="button primary" id="activate" ${issues.length ? 'disabled' : ''}>Check and activate</button></div>`;
+}
+// ---------- Dettaglio evento ----------
+function eventView() {
+  return `<section><button class="button subtle back-button" data-nav="list">← All webinars</button>
+    <div class="intro" style="margin-bottom:6px"><p class="field-note" style="margin:0">Finance · webinar · ${longDate(S.date)}, ${S.start}</p><h1 tabindex="-1" style="font-size:28px;max-width:32ch">${esc(S.title || DEMO_TITLE)}</h1></div>
+    <div class="detail-priority" data-tone="${S.paused ? 'amber' : 'ready'}"><div><p class="eyebrow">${S.paused ? 'Paused' : 'Active · messages frozen'}</p><h2>${S.paused ? 'Nothing will be sent until you resume.' : 'Next send: Reminder 1, Fri 08/01 at 09:00.'}</h2><p>${S.paused ? 'Scheduled messages wait. When you resume they continue from where they stopped, without duplicates.' : 'Confirmations go out within a minute of each new sign-up. One delivery needs a look below.'}</p></div><button class="button ${S.paused ? 'primary' : 'secondary'}" id="pause">${S.paused ? 'Resume' : 'Pause'}</button></div>
+    <div class="detail-overview"><span><strong>41</strong> sign-ups</span><span><strong>2</strong> confirmations sent</span><span><strong>1</strong> to verify</span><span>Sender <strong>Finance area</strong></span><span>Approved by <strong>Demo Organiser</strong></span></div>
+    <div class="resources"><article><div><h3>Sign-up sheet</h3><p>Google Sheet · read every minute · last read 40 seconds ago</p></div><button class="button subtle" id="open-sheet">Open sheet</button></article>
+      <article><div><h3>Messages</h3><p>4 emails · frozen at approval · editing them needs a new approval</p></div><button class="button subtle" id="edit-frozen">Edit</button></article>
+      <article><div><h3>Attendance and follow-up</h3><p>After the webinar: load the attendance file, then two texts, for who attended and who missed it</p></div><button class="button subtle" disabled>From 11/01</button></article></div>
+    <h2 style="font-size:20px;margin-top:30px">Status and sends</h2>
+    <table class="log"><thead><tr><th>When</th><th>Message</th><th>To</th><th>Outcome</th></tr></thead><tbody>${S.log.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>
+    <p class="field-note" style="margin-top:10px">“To verify” means Outlook did not confirm the hand-off. It is never re-sent automatically: someone checks the Sent folder first, so nobody gets the same email twice.</p>
+    <p style="margin-top:14px"><button class="button secondary" id="evening">Show the 17:40 summary</button></p></section>`;
+}
+
+// ---------- render e azioni ----------
+function render() {
+  $('#main').innerHTML = { areas: areasView, list: listView, wizard: wizardView, event: eventView }[S.view]();
+  S.justFilled = false;
+  const m = $('#main'), on = (s, f) => { const el = m.querySelector(s); if (el) el.onclick = f; };
+  m.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { keep(); go(b.dataset.nav); });
+  m.querySelectorAll('[data-area]').forEach(b => b.onclick = () => go('list', { area: b.dataset.area, tab: 'todo' }));
+  m.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; render(); });
+  m.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { if (b.dataset.open === 'new') go(S.approved ? 'event' : 'wizard'); else toast('Demo', 'Only “' + DEMO_TITLE + '” can be opened in the demo.'); });
+  on('#new-webinar', () => go('wizard', { step: 0 }));
+  m.querySelectorAll('[data-step]').forEach(b => b.onclick = () => { keep(); go('wizard', { step: +b.dataset.step }); });
+  on('#w-back', () => { keep(); go('wizard', { step: S.step - 1 }); });
+  on('#w-next', () => { keep(); S.done[S.step] = true; go('wizard', { step: S.step + 1 }); });
+  on('#read-poster', readPoster);
+  on('#outlook', () => toast('Outlook calendar', 'Found an invitation on Mon 11/01 at 17:00 with a meeting link. In the real app, “Use these data” copies it into the form.'));
+  ['f-date', 'f-start', 'f-end'].forEach(id => { const el = m.querySelector('#' + id); if (el) el.onchange = () => { keep(); }; });
+  on('#pick-sheet', () => { S.sheet = true; render(); toast('Sheet connected', '41 sign-ups read. People already confirmed by hand are recognised.'); });
+  on('#reread', () => toast('Sign-ups read again', 'No new rows in the last minute.'));
+  on('#sel-all', () => { REG.forEach(r => r.sel = true); render(); });
+  on('#sel-none', () => { REG.forEach(r => r.sel = false); render(); });
+  on('#mark-sent', () => { REG.forEach(r => { if (r.sel) r.sent = true; }); render(); toast('Marked', 'The selected people will not get the confirmation again. Reminders still go to everyone.'); });
+  m.querySelectorAll('[data-reg]').forEach(c => c.onchange = () => { REG[+c.dataset.reg].sel = c.checked; render(); });
+  m.querySelectorAll('[data-msg]').forEach(b => b.onclick = () => { S.msg = b.dataset.msg; render(); });
+  m.querySelectorAll('[data-token]').forEach(b => b.onclick = () => toast('Field', `{${b.dataset.token}} is filled in for each person when the email is sent.`));
+  on('#edit-text', () => toast('Edit text', 'In the real app the text opens in an editor with the same fields.'));
+  on('#test-mail', () => toast('Test email', 'Handed to Outlook for you only. Registrants receive nothing.'));
+  on('#check-ics', () => toast('Calendar invite', `webinar-${S.date}.ics · ${S.start}-${S.end} Europe/Rome · the join link is in the location field.`));
+  const clash = m.querySelector('#clash'); if (clash) clash.onchange = () => { S.clash = clash.checked; render(); };
+  on('#activate', () => { activate(); go('event'); toast('Webinar active', 'Approved by you. The texts are frozen; confirmations start within a minute.'); });
+  on('#pause', () => { S.paused = !S.paused; S.log.push(['just now', S.paused ? 'Paused' : 'Resumed', '-', S.paused ? '<span class="pill amber">nothing will be sent</span>' : '<span class="pill ok">continues without duplicates</span>']); render(); });
+  on('#edit-frozen', () => toast('Messages are frozen', 'Editing them puts the webinar back to “to approve”. Messages already sent stay as they are.'));
+  on('#open-sheet', () => toast('Demo', 'The real sheet opens in Google Sheets.'));
+  on('#evening', summary1740);
+}
+function keep() {
+  const v = id => document.getElementById(id)?.value;
+  if (!document.getElementById('f-title')) return;
+  Object.assign(S, { title: v('f-title').trim(), date: v('f-date') || S.date, start: v('f-start') || S.start, end: v('f-end') || S.end, link: v('f-link').trim(), speaker: v('f-speaker') });
+}
+function activate() {
+  S.approved = true; S.done = [true, true, true, true]; S.tab = 'scheduled';
+  S.log = [['Thu 07/01 10:02', 'Confirmation', 'anna.registrant@example.com', '<span class="pill ok">sent</span>'], ['Thu 07/01 10:02', 'Confirmation', 'marco.registrant@example.com', '<span class="pill ok">sent</span>'], ['Thu 07/01 10:03', 'Confirmation', 'sara.registrant@example.com', '<span class="pill amber">to verify</span> Outlook did not confirm'], ['Fri 08/01 09:00', 'Reminder 1', '41 sign-ups', '<span class="pill acc">scheduled</span>']];
+}
+function readPoster() {
+  keep(); S.reading = true;
+  S.xlog = '$ codex exec --sandbox read-only --output-schema webinar.schema.json\n  web off · shell off · plugins off · limit 180 s\n  reading poster.pdf …'; render();
+  setTimeout(() => {
+    Object.assign(S, { reading: false, extracted: true, justFilled: true, title: DEMO_TITLE, date: '2027-01-11', start: '17:00', end: '18:00', speaker: 'Demo speaker, chartered accountant', link: '' });
+    S.xlog += '\n  ✓ JSON valid against the schema\n  ✓ 4 email drafts written\n  ! link to join: not found'; render();
+    toast('Poster read', 'Fields filled. One is missing: the link to join is not on the poster.');
+  }, 1100);
+}
+
+// Link diretti: #areas #list #wizard-1..4 #event
+const h = location.hash.slice(1), wz = h.match(/^wizard-([1-4])$/);
+const filled = () => Object.assign(S, { extracted: true, title: DEMO_TITLE, speaker: 'Demo speaker, chartered accountant', xlog: '' });
+if (h === 'list') S.view = 'list';
+if (wz) { S.view = 'wizard'; S.step = +wz[1] - 1; if (S.step > 0) { filled(); Object.assign(S, { link: DEMO_LINK, sheet: S.step > 1 }); for (let i = 0; i < S.step; i++) S.done[i] = true; } }
+if (h === 'event') { filled(); Object.assign(S, { link: DEMO_LINK, sheet: true, view: 'event' }); activate(); }
+render();
+</script>
+</body>
+</html>

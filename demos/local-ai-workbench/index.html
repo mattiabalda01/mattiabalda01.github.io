@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo - Local AI Workbench</title>
+<meta name="description" content="Interactive demo with made-up data: a local console to ask the same question to local, rented-GPU and cloud models, rent GPUs with cost guards and run controlled app checks.">
+<style>
+  /* Demo ricostruita da zero: stessa struttura dell'app vera, palette neutra. */
+  :root { color-scheme: light; --paper: #f4f4ef; --panel: #fff; --ink: #1e201b; --muted: #595c52; --line: #dfe0d6; --primary: #3d5a1e; --primary-h: #2e4616; --sidebar: #1f211c; --side-2: #2c2f27; --side-line: #43473b; --accent: #cfe57a; --soft: #f1f3e8; --alert: #9b3226; --ok: #2f6b2a; --warn: #7a5a0c; font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+  *, *::before, *::after { box-sizing: border-box; } [hidden] { display: none !important; }
+  body { margin: 0; color: var(--ink); background: var(--paper); }
+  button, select, input, textarea { font: inherit; color: inherit; } button { cursor: pointer; } :disabled { cursor: not-allowed; opacity: .55; }
+  :focus-visible { outline: 3px solid #7f9a3a; outline-offset: 2px; }
+  h1, h2, h3, p { margin: 0; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  @keyframes in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+  @keyframes blink { 50% { opacity: .25; } }
+
+  .demo-bar { position: fixed; inset: 0 0 auto 0; height: 30px; z-index: 30; display: flex; gap: 14px; align-items: center; padding: 0 16px; background: #0f100d; color: #bfc3b2; font-size: 12.5px; white-space: nowrap; overflow: hidden; }
+  .demo-bar a { color: #fff; font-weight: 600; text-decoration: none; }
+  .app { display: grid; grid-template-columns: 236px minmax(0, 1fr); height: 100dvh; padding-top: 30px; }
+
+  /* Barra laterale */
+  .side { display: flex; flex-direction: column; gap: 18px; overflow: auto; background: var(--sidebar); color: #f4f6ec; padding: 22px 14px 14px; }
+  .side :focus-visible { outline-color: var(--accent); }
+  .brand { display: flex; gap: 12px; align-items: center; margin: 0 8px; font-weight: 750; text-decoration: none; color: inherit; }
+  .mark { width: 18px; height: 18px; border: 2px solid var(--accent); border-radius: 5px; transform: rotate(45deg); position: relative; flex: none; }
+  .mark::after { content: ""; position: absolute; width: 6px; height: 6px; right: 2px; bottom: 2px; border-radius: 2px; background: var(--accent); }
+  .new-session { background: #e9f2c8; color: #22270f; border: 0; border-radius: 8px; min-height: 41px; padding: 7px 12px; text-align: left; font-size: .87rem; font-weight: 650; }
+  .new-session:hover { background: #f3f8df; }
+  .side nav { display: grid; gap: 3px; }
+  .side nav button { display: block; text-align: left; padding: 8px 11px; border: 0; border-radius: 7px; background: none; color: #e3e6d8; font-size: .9rem; }
+  .side nav button[aria-current="page"] { background: #3a3e32; color: #fff; font-weight: 650; }
+  .side nav button:hover { background: #33362c; }
+  .session-nav { border-top: 1px solid var(--side-line); padding-top: 10px; }
+  .organize { display: grid; gap: 5px; padding: 0 0 8px; }
+  .organize select, .organize input { width: 100%; border-radius: 8px; border: 1px solid #50554a; padding: 6px 8px; font-size: .84rem; background: #fff; color: var(--ink); }
+  .organize button { text-align: left; border-radius: 8px; border: 1px solid #50554a; background: var(--side-2); color: #fff; min-height: 34px; font-size: .84rem; padding: 4px 10px; }
+  #session-list { display: grid; gap: 3px; }
+  #session-list button { background: none; border: 0; border-radius: 7px; color: #eef1e4; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 34px; padding: 6px 10px; font-size: .86rem; }
+  #session-list button:hover { background: #2d3027; }
+  #session-list button[aria-pressed="true"] { background: #363a2e; box-shadow: inset 3px 0 0 var(--accent); }
+  .side .memo { color: #b6bba7; font-size: .78rem; margin: 6px 10px 0; }
+  .local { margin: auto 10px 0; color: #b6bba7; font-size: .8rem; display: flex; align-items: center; gap: 7px; }
+  .local::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+
+  /* Chat */
+  main { min-width: 0; min-height: 0; overflow: auto; }
+  .studio { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; height: 100%; }
+  .head { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 12px; padding: 11px max(18px, calc((100% - 780px) / 2)); background: var(--panel); border-bottom: 1px solid var(--line); }
+  .head h1 { font-size: 1.4rem; letter-spacing: -.025em; }
+  .head .proj { color: var(--muted); font-size: .79rem; border: 1px solid var(--line); border-radius: 99px; padding: 1px 9px; }
+  .head .actions { margin-left: auto; display: flex; gap: 5px; }
+  button.btn { border: 1px solid var(--line); border-radius: 8px; min-height: 38px; padding: 6px 12px; font-size: .87rem; font-weight: 650; background: var(--panel); }
+  button.subtle { background: var(--soft); } button.subtle:hover:enabled { background: #e4e9d0; }
+  button.primary { background: var(--primary); color: #fff; border-color: var(--primary); } button.primary:hover:enabled { background: var(--primary-h); }
+  .scroll { min-height: 0; overflow: auto; padding: 24px max(18px, calc((100% - 780px) / 2)); scrollbar-gutter: stable; }
+  .empty { color: var(--muted); text-align: center; margin: 12vh 0; font-size: 1.24rem; }
+  .user-turn { margin: 8px 0 18px auto; width: fit-content; max-width: 88%; padding: 11px 15px; border-radius: 15px 15px 3px 15px; background: #e9eed8; white-space: pre-wrap; overflow-wrap: anywhere; animation: in .2s ease-out both; }
+  .model-turn { padding: 12px 0 18px; margin: 0 0 16px; border-bottom: 1px solid var(--line); animation: in .25s ease-out both; }
+  .turn-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .82rem; color: var(--muted); }
+  .turn-meta b { color: var(--ink); }
+  .turn-meta button { min-height: 30px; font-size: .78rem; padding: 2px 9px; }
+  .answer { margin-top: 6px; overflow-wrap: anywhere; }
+  .answer code, .tool code, pre { font-family: "Cascadia Mono", Consolas, monospace; }
+  .answer code { font-size: .88em; background: var(--soft); padding: 1px 5px; border-radius: 4px; }
+  .thinking { color: var(--muted); font-size: .9rem; animation: blink 1s infinite; }
+  .tool { margin: 10px 0; border: 1px solid var(--line); border-left: 3px solid var(--primary); border-radius: 8px; background: var(--panel); padding: 10px 13px; font-size: .88rem; animation: in .25s ease-out both; }
+  .tool .t-head { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: .8rem; margin-bottom: 4px; }
+  .tool .t-head b { color: var(--ink); font-family: "Cascadia Mono", Consolas, monospace; font-weight: 600; }
+  .phase { display: grid; grid-template-columns: 92px 64px 1fr; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); font-size: .86rem; animation: in .25s ease-out both; }
+  .pill { display: inline-block; font-size: .74rem; font-weight: 650; border-radius: 99px; padding: 1px 8px; background: var(--soft); color: var(--muted); text-align: center; height: fit-content; }
+  .pill.ok { background: #e4f0dc; color: var(--ok); } .pill.warn { background: #f8edcf; color: var(--warn); } .pill.err { background: #f8e3df; color: var(--alert); }
+  .run-status { margin: 0 max(18px, calc((100% - 780px) / 2)) 6px; color: var(--muted); font-size: .86rem; min-height: 1.3em; }
+  .bench { background: var(--paper); padding: 4px max(12px, calc((100% - 780px) / 2)) 12px; }
+  .composer { background: var(--panel); border: 1px solid #cdd0c0; border-radius: 17px; box-shadow: 0 7px 22px #1f211c14; padding: 9px 12px; }
+  .composer textarea { display: block; width: 100%; border: 0; resize: vertical; min-height: 54px; max-height: 22dvh; padding: 6px 3px; background: transparent; }
+  .composer textarea:focus-visible { outline: none; }
+  .attachments { font-size: .8rem; color: var(--primary); display: flex; gap: 6px; flex-wrap: wrap; }
+  .attachments span { background: var(--soft); border-radius: 6px; padding: 1px 7px; }
+  .provider-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 7px 0 2px; }
+  .provider-bar .grow { margin-left: auto; }
+  .provider-bar select { min-height: 38px; border-radius: 8px; border: 1px solid var(--line); padding: 5px 8px; background: #fff; font-size: .87rem; }
+  .composer details { margin-top: 2px; font-size: .86rem; }
+  .composer summary { color: var(--muted); cursor: pointer; font-weight: 600; padding: 3px; }
+  .model-bar { display: grid; grid-template-columns: minmax(0, 1fr) 115px; gap: 9px; padding: 8px 3px 4px; border-top: 1px solid var(--line); margin-top: 4px; }
+  label.lbl { display: block; font-size: .8rem; font-weight: 650; margin-bottom: 3px; }
+  .field { width: 100%; padding: 7px 9px; border: 1px solid #b9bea9; border-radius: 8px; background: #fff; font-size: .9rem; }
+  .check { display: flex; gap: 8px; align-items: flex-start; font-size: .84rem; margin: 7px 3px 2px; color: var(--muted); }
+  .check input { width: 16px; height: 16px; accent-color: var(--primary); flex: none; margin-top: 3px; }
+  .check.need { color: var(--alert); font-weight: 600; }
+
+  /* Pagine Connessioni e Prove */
+  .page { max-width: 1150px; margin: auto; padding: 40px clamp(18px, 5vw, 64px) 56px; animation: in .25s ease-out both; }
+  .page > .section-head { margin-bottom: 22px; }
+  .page h2.big { font-size: clamp(1.7rem, 3.2vw, 2.4rem); letter-spacing: -.045em; }
+  .page .section-head p { color: var(--muted); margin-top: 6px; max-width: 66ch; }
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; min-width: 0; }
+  .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-bottom: 1px solid var(--line); padding-bottom: 11px; margin-bottom: 12px; }
+  .panel-head h3 { font-size: 1.08rem; }
+  .panel p { color: var(--muted); font-size: .9rem; }
+  .credentials { border-block: 1px solid var(--line); margin-bottom: 26px; }
+  .credential { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 4px 20px; align-items: center; padding: 15px 2px; }
+  .credential + .credential { border-top: 1px solid var(--line); }
+  .credential h3 { font-size: 1rem; } .credential > p { grid-column: 1; color: var(--muted); font-size: .86rem; }
+  .credential .row { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 8px; align-items: center; }
+  .credential .row .field { flex: 1; }
+  .status { font-size: .86rem; margin-top: 8px; min-height: 1.2em; }
+  .status.err { color: var(--alert); font-weight: 600; } .status.ok { color: var(--ok); font-weight: 600; }
+  table.gpus { width: 100%; border-collapse: collapse; font-size: .88rem; }
+  table.gpus th { text-align: left; color: var(--muted); font-size: .76rem; font-weight: 650; padding: 6px 6px 6px 0; border-bottom: 1px solid var(--line); }
+  table.gpus td { padding: 8px 6px 8px 0; border-bottom: 1px solid var(--line); }
+  table.gpus tr.sel td { background: #f2f6e4; } table.gpus tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--primary); padding-left: 8px; }
+  table.gpus td.num { font-family: "Cascadia Mono", Consolas, monospace; }
+  table.gpus button { min-height: 30px; font-size: .78rem; padding: 2px 9px; }
+  .form label.lbl { margin-top: 11px; }
+  pre.out { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 22rem; overflow: auto; font-size: .82rem; line-height: 1.55; background: #f7f8f1; border: 1px solid var(--line); border-radius: 8px; padding: 11px; margin: 10px 0 0; }
+  pre.out.err { border-color: #e3b9b2; background: #fdf4f2; } pre.out.ok { border-color: #c3dbb5; background: #f4f9ef; }
+  .pods { list-style: none; padding: 0; margin: 0; }
+  .pods li { border-top: 1px solid var(--line); padding: 11px 0; font-size: .88rem; display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+  .pods li small { display: block; color: var(--muted); }
+  dialog { border: 1px solid var(--line); border-radius: 12px; padding: 18px; width: min(560px, calc(100% - 32px)); color: var(--ink); }
+  dialog::backdrop { background: #1f211c70; }
+  dl.ctx { display: grid; grid-template-columns: minmax(110px, 1fr) minmax(0, 2.4fr); gap: 9px 14px; font-size: .9rem; margin: 0 0 10px; }
+  dl.ctx dt { font-weight: 650; } dl.ctx dd { margin: 0; }
+  .meter { height: 8px; border-radius: 99px; background: var(--soft); overflow: hidden; margin-top: 5px; } .meter i { display: block; height: 100%; background: var(--primary); border-radius: 99px; }
+  @media (max-width: 900px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+  @media (max-width: 680px) { .app { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); } .side { flex-direction: row; flex-wrap: wrap; padding: 10px; gap: 8px; } .session-nav, .local { display: none; } .side nav { display: flex; } .credential { display: block; } }
+</style>
+</head>
+<body>
+<div class="demo-bar"><a href="../../projects/local-ai-workbench.html">← Case study</a><span>Interactive demo · models, repository, GPUs and prices are made up or illustrative · the real console runs only on 127.0.0.1 and is in Italian</span></div>
+<div class="app">
+  <aside class="side" aria-label="Sidebar">
+    <a class="brand" href="#chat" id="home"><span class="mark" aria-hidden="true"></span>Harness Studio</a>
+    <button class="new-session" id="new-session"><span aria-hidden="true">＋</span> New session</button>
+    <nav aria-label="Main navigation"><button data-page="chat">Chat</button><button data-page="connections">Connections</button><button data-page="checks">App checks</button></nav>
+    <div class="session-nav">
+      <div class="organize"><button id="projects">Projects</button><select id="project-filter" aria-label="Filter by project"><option value="">All chats</option><option>Demo shop app</option><option>Model tests</option></select><input id="search" type="search" placeholder="Search chats" aria-label="Search chats"></div>
+      <div id="session-list"></div>
+      <p class="memo">Chats saved in the folder</p>
+    </div>
+    <span class="local">127.0.0.1</span>
+  </aside>
+  <main id="main" tabindex="-1"></main>
+</div>
+<dialog id="ctx" aria-labelledby="ctx-title"><div class="panel-head"><h3 id="ctx-title">Chat context</h3><button class="btn subtle" id="ctx-close">Close</button></div><dl class="ctx" id="ctx-dl"></dl><p style="font-size:.86rem;color:var(--muted)">The estimate covers the visible text. Instructions, tools and attached files can add tokens.</p></dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+// Destinazioni e risposte inventate
+const DEST = {
+  local: { label: 'Local · LM Studio', model: 'demo-local-7b', where: 'loopback, nothing leaves the PC' },
+  pod: { label: 'RunPod pod · vLLM', model: 'demo-model-8b-instruct', where: 'your rented GPU' },
+  sls: { label: 'RunPod Serverless', model: 'demo-model-8b-instruct', where: 'pay per request' },
+  cloud: { label: 'Cloud API', model: 'demo-cloud-flash', where: 'external provider' }
+};
+const ANSWERS = {
+  local: ['14.2 s', '612 in / 188 out', 'Not fully. In <code>total.ts</code> line 18 the discount is subtracted with no lower bound, so the total can go negative. The test file has no case for it.'],
+  pod: ['3.1 s', '612 in / 204 out', 'No. Line 18 does <code>subtotal - discount</code> without clamping. Suggest <code>Math.max(0, subtotal - discount)</code> and a test where the discount is bigger than the subtotal.'],
+  sls: ['9.8 s (cold start)', '612 in / 197 out', 'No: line 18 can return a negative total. Add a clamp and a boundary test.'],
+  cloud: ['2.4 s', '640 in / 231 out', 'No. <code>total.ts:18</code> allows a negative total; the tests only cover small discounts. Clamp to zero and add a test with discount &gt; subtotal.']
+};
+const SESSIONS = [
+  { id: 'compare', title: 'Cart total: discount edge case', project: 'Demo shop app', kind: 'compare', files: ['src/cart/total.ts', 'src/cart/total.test.ts'], draft: 'Does the cart total handle a discount bigger than the subtotal? Point to the line.', turns: [] },
+  { id: 'review', title: 'Checkout review with two models', project: 'Demo shop app', kind: 'review', files: [], draft: 'Review the checkout: is the shipping address validated before payment? Use the local reviewer for the code.', turns: [] },
+  { id: 'offline', title: 'Offline check of the demo app', project: 'Demo shop app', kind: 'offline', files: [], draft: 'Run the offline check on the app at the current commit.', turns: [] },
+  { id: 'models', title: 'Compare 7B and 8B on summaries', project: 'Model tests', kind: 'compare', files: [], draft: '', turns: [{ u: 'Summarise this paragraph in one sentence for a non-technical reader.' }, { d: 'local', time: '6.0 s', tok: '210 in / 41 out', text: 'The app now keeps working without a connection and catches up when you are back online.' }, { d: 'pod', time: '1.4 s', tok: '210 in / 38 out', text: 'The app works offline and syncs again when the connection returns.' }] }
+];
+const S = { page: 'chat', sid: 'compare', dest: 'local', cloudOk: false, busy: false, filter: '', q: '' };
+const cur = () => SESSIONS.find(s => s.id === S.sid);
+
+// ---------- Barra laterale ----------
+function side() {
+  document.querySelectorAll('[data-page]').forEach(b => { if (b.dataset.page === S.page) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  const list = SESSIONS.filter(s => (!S.filter || s.project === S.filter) && (!S.q || s.title.toLowerCase().includes(S.q.toLowerCase())));
+  $('#session-list').innerHTML = list.length ? list.map(s => `<button data-sid="${s.id}" aria-pressed="${S.page === 'chat' && s.id === S.sid}" title="${esc(s.title)}">${esc(s.title)}</button>`).join('') : '<p class="memo">No chats to show.</p>';
+  $('#session-list').querySelectorAll('[data-sid]').forEach(b => b.onclick = () => openSession(b.dataset.sid));
+}
+document.querySelectorAll('[data-page]').forEach(b => b.onclick = () => go(b.dataset.page));
+$('#home').onclick = e => { e.preventDefault(); go('chat'); };
+$('#project-filter').onchange = e => { S.filter = e.target.value; side(); };
+$('#search').oninput = e => { S.q = e.target.value; side(); };
+$('#projects').onclick = () => toastStatus('Projects group chats; the organisation can be exported as JSON.');
+$('#new-session').onclick = () => { const id = 'new' + Date.now(); SESSIONS.unshift({ id, title: 'New session', project: '', kind: 'compare', files: [], draft: '', turns: [] }); openSession(id); };
+function go(p) { S.page = p; history.replaceState(null, '', '#' + (p === 'chat' ? S.sid : p)); render(); }
+function openSession(id) { S.status = ''; S.sid = id; S.page = 'chat'; history.replaceState(null, '', '#' + id); render(); }
+function toastStatus(t) { S.status = t; const el = $('#run-status'); if (el) el.textContent = t; }
+
+// ---------- Chat ----------
+function turnHtml(t) {
+  if (t.u) return `<div class="user-turn">${esc(t.u)}</div>`;
+  if (t.tool) return `<div class="tool"><div class="t-head"><span>tool · <b>${t.tool}</b></span><span>${t.state || ''}</span></div>${t.body || ''}</div>`;
+  if (t.think) return `<div class="model-turn"><span class="thinking">${esc(t.think)}</span></div>`;
+  const d = DEST[t.d];
+  return `<div class="model-turn"><div class="turn-meta"><span><b>${d.model}</b> · ${d.label} · ${t.time} · tokens ${t.tok}</span><button class="btn subtle" data-copy>Copy</button></div><div class="answer">${t.text}</div></div>`;
+}
+function chatView() {
+  const s = cur();
+  const cloudNeed = S.dest === 'cloud';
+  return `<section class="studio" aria-labelledby="chat-title">
+    <div class="head"><h1 id="chat-title">${esc(s.title)}</h1>${s.project ? `<span class="proj">${esc(s.project)}</span>` : ''}<div class="actions"><button class="btn subtle" id="open-ctx">Context</button><button class="btn subtle" id="manage">Manage chat</button></div></div>
+    <div class="scroll" id="scroll" tabindex="0" aria-label="Chat history"><div id="transcript" aria-live="polite">${s.turns.length ? s.turns.map(turnHtml).join('') : '<p class="empty">What do you want to do today?</p>'}</div></div>
+    <p class="run-status" id="run-status" role="status">${esc(S.status || '')}</p>
+    <div class="bench"><form class="composer" id="composer">
+      <textarea id="prompt" rows="2" aria-label="Prompt" placeholder="What do you want to ask the model?">${esc(s.draft)}</textarea>
+      <div class="attachments">${s.files.map(f => `<span>📎 ${f}</span>`).join('')}${s.files.length ? '<span style="background:none;color:var(--muted)">from the current commit · max 6 files, 40 KB</span>' : ''}</div>
+      <div class="provider-bar"><button type="button" class="btn subtle" id="ctx-btn">Context</button><button type="button" class="btn subtle" id="git-files">＋ Git files ${s.files.length ? `(${s.files.length})` : ''}</button>
+        <div class="grow"><select id="dest" aria-label="Where the model runs">${Object.entries(DEST).map(([k, d]) => `<option value="${k}" ${S.dest === k ? 'selected' : ''}>${d.label}</option>`).join('')}</select></div>
+        <button type="submit" class="btn primary" id="send" ${S.busy ? 'disabled' : ''}>Send <span aria-hidden="true">↑</span></button></div>
+      ${cloudNeed ? `<label class="check ${S.cloudOk ? '' : 'need'}" id="cloud-field"><input type="checkbox" id="cloud-ok" ${S.cloudOk ? 'checked' : ''}><span>Send this prompt${s.files.length ? ' and the attached files' : ''} to the cloud provider. Off by default for every chat.</span></label>` : ''}
+      <details><summary>Model and tools</summary><div class="model-bar"><div><label class="lbl" for="model">Model for the next message</label><input class="field" id="model" value="${DEST[S.dest].model}"></div><div><label class="lbl" for="maxtok">Reply tokens</label><input class="field" id="maxtok" type="number" value="512" min="1" max="8192"></div></div>
+        <label class="check"><input type="checkbox" checked disabled><span>Read the repository read-only (the model picks the files to consult)</span></label></details>
+    </form></div></section>`;
+}
+async function send(e) {
+  e.preventDefault();
+  const s = cur(), text = $('#prompt').value.trim();
+  if (S.busy) return;
+  if (!text) { toastStatus('Write a question first.'); return; }
+  if (S.dest === 'cloud' && !S.cloudOk) { toastStatus('Tick the cloud consent first: nothing has been sent.'); $('#cloud-field')?.classList.add('need'); return; }
+  S.busy = true; s.draft = ''; s.turns.push({ u: text }); if (s.title === 'New session') s.title = text.slice(0, 40);
+  if (s.kind === 'review') await runReview(s);
+  else if (s.kind === 'offline') await runOffline(s);
+  else await runCompare(s);
+  S.busy = false; render();
+}
+function push(s, t) { s.turns.push(t); render(); const sc = $('#scroll'); if (sc) sc.scrollTop = sc.scrollHeight; return t; }
+async function runCompare(s) {
+  const t = push(s, { think: `${DEST[S.dest].model} is answering…` });
+  toastStatus(`Sending to ${DEST[S.dest].label} (${DEST[S.dest].where})…`);
+  await wait(S.dest === 'sls' ? 1400 : 800);
+  const [time, tok, text] = ANSWERS[S.dest];
+  s.turns.splice(s.turns.indexOf(t), 1, { d: S.dest, time, tok, text });
+  s.draft = 'Same question, another destination: pick it and send again.';
+  render(); toastStatus('Change the destination and send again to compare time, tokens and answer.');
+}
+async function runReview(s) {
+  push(s, { tool: 'ask_local_reviewer', state: 'cloud model → local model', body: '<p style="margin:0 0 4px">"Where does the checkout read the shipping address, and is it validated before payment?"</p><span class="pill">one validated tool call</span>' });
+  toastStatus('The small local model is reading the files on this PC…');
+  const r = push(s, { think: 'demo-local-7b is reading checkout/ …' });
+  await wait(1000);
+  s.turns.splice(s.turns.indexOf(r), 1, { tool: 'local_reviewer · result', state: 'files read locally · nothing uploaded', body: '<p style="margin:0"><code>checkout/address.ts:42</code> reads the address; <code>checkout/pay.ts:17</code> calls payment before <code>validateAddress()</code> at line 23.</p>' });
+  render(); await wait(800);
+  push(s, { d: 'cloud', time: '3.6 s', tok: '1,140 in / 162 out', text: '<b>Finding:</b> payment can start with an unvalidated address. Move <code>validateAddress()</code> before line 17 of <code>pay.ts</code> and add a test with an empty postcode.<br><span style="color:var(--muted);font-size:.86rem">The source code never left the PC: the cloud model only saw the evidence with file and line.</span>' });
+  toastStatus('Review done: question from the cloud model, evidence from the local one.');
+}
+async function runOffline(s) {
+  const tool = push(s, { tool: 'pwa_offline_check(commit: a1b2c3d)', state: 'running…', body: '' });
+  toastStatus('Copying the commit into a Docker volume without network…');
+  const ph = [['Online', 'ok', 'pass', 'App loads; service worker installed and active; 0 unexpected failed requests.'], ['Offline', 'ok', 'pass', 'Reload works from the cache; 2 failed requests, both expected (analytics, live prices).'], ['Reconnect', 'warn', 'note', 'Back online; 1 request retried once and succeeded. Flagged for review, not hidden.']];
+  for (const p of ph) { await wait(650); tool.body += `<div class="phase"><b>${p[0]}</b><span class="pill ${p[1]}">${p[2]}</span><span>${p[3]}</span></div>`; render(); }
+  tool.state = '✓ 3 phases · result stored'; render();
+  await wait(400);
+  push(s, { d: 'local', time: '5.2 s', tok: '980 in / 120 out', text: 'The app works offline. One thing to look at: a request retried on reconnect. It succeeded, but if it is a payment call it should be idempotent.' });
+  toastStatus('Only npm ci may download; the check then runs offline in an isolated Chrome with no-new-privileges.');
+}
+
+// ---------- Connessioni e GPU ----------
+const GPUS = [['Demo GPU 24 GB', '24 GB', 'high', 0.44], ['Demo GPU 48 GB', '48 GB', 'medium', 0.79], ['Demo GPU 80 GB', '80 GB', 'low', 1.99], ['Demo GPU 141 GB', '141 GB', 'none', 3.59]];
+const G = { sel: 0, drift: false, out: 'Select a GPU, then create the pod.', cls: '', pods: [], tok: 'short-token', pay: false, hf: 'example-org/demo-model-8b-instruct' };
+function connectionsView() {
+  const g = GPUS[G.sel], price = G.drift ? g[3] * 1.35 : g[3];
+  return `<section class="page" aria-labelledby="conn-title"><div class="section-head"><h2 class="big" id="conn-title">Connections</h2><p>Use keys for this opening only, or save them in the folder’s encrypted vault. Keys are never shown back and never reach the browser in full.</p></div>
+    <div class="credentials">
+      <div class="credential"><h3>Local · LM Studio</h3><p>127.0.0.1:1234 · no key needed</p><div class="row"><span class="pill ok">connected · 3 models</span></div></div>
+      <div class="credential"><h3>RunPod</h3><p>Pods and Serverless · account key</p><div class="row"><input class="field" type="password" value="••••••••••••••••" aria-label="RunPod key" disabled><span class="pill ok">in the vault</span></div></div>
+      <div class="credential"><h3>Cloud API</h3><p>OpenAI-compatible · consent asked in every chat</p><div class="row"><input class="field" type="password" placeholder="Paste a key for this opening" aria-label="Cloud key" id="cloud-key"><button class="btn subtle" id="use-key">Use for this opening</button></div></div>
+    </div>
+    <div class="grid2">
+      <div class="panel"><div class="panel-head"><h3>GPU catalogue</h3><span class="pill">re-read just now · illustrative prices</span></div>
+        <table class="gpus"><thead><tr><th>GPU</th><th>Memory</th><th>Available</th><th>Per hour</th><th></th></tr></thead><tbody>${GPUS.map((x, i) => `<tr class="${i === G.sel ? 'sel' : ''}"><td>${x[0]}</td><td>${x[1]}</td><td>${x[2]}</td><td class="num">$${(i === G.sel && G.drift ? x[3] * 1.35 : x[3]).toFixed(2)}</td><td><button class="btn subtle" data-gpu="${i}" ${x[2] === 'none' ? 'disabled' : ''}>${i === G.sel ? 'Selected' : 'Select'}</button></td></tr>`).join('')}</tbody></table>
+        <p style="margin-top:10px">Price you are confirming: <b style="color:var(--ink)">$${g[3].toFixed(2)}/h</b>. The server re-reads the catalogue just before creating the pod.</p>
+        <div class="panel-head" style="margin:18px 0 6px"><h3>Running pods</h3><span class="pill">${G.pods.length}</span></div>
+        <ul class="pods">${G.pods.length ? G.pods.map((p, i) => `<li><span>${p.name} · ${p.gpu}<small>$${p.price.toFixed(2)}/h · started just now · stop it when you are done</small></span><button class="btn subtle" data-stop="${i}">Stop</button></li>`).join('') : '<li><span style="color:var(--muted)">No pod running: nothing is being billed.</span></li>'}</ul></div>
+      <form class="panel form" id="pod-form"><div class="panel-head"><h3>New vLLM pod</h3><button type="button" class="btn subtle" id="drift">Simulate a price change</button></div>
+        <label class="lbl" for="hf">Hugging Face model id</label><input class="field" id="hf" value="${esc(G.hf)}">
+        <label class="lbl" for="tok">Server token (dedicated, 32+ characters, not the account key)</label><input class="field" id="tok" value="${esc(G.tok)}">
+        <label class="check" style="color:var(--ink)"><input type="checkbox" id="pay" ${G.pay ? 'checked' : ''}><span>I understand this pod is billed by the hour</span></label>
+        <div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" type="submit">Create pod</button></div>
+        <pre class="out ${G.cls}" id="gresp" role="status">${esc(G.out)}</pre></form>
+    </div></section>`;
+}
+function createPod(e) {
+  e.preventDefault();
+  Object.assign(G, { tok: $('#tok').value, pay: $('#pay').checked, hf: $('#hf').value });
+  const g = GPUS[G.sel];
+  if (!G.pay) Object.assign(G, { cls: 'err', out: 'HTTP 400\nExplicit confirmation required: tick "billed by the hour".' });
+  else if (G.tok.length < 32) Object.assign(G, { cls: 'err', out: 'HTTP 400\nThe vLLM server token must be dedicated, at least 32 characters, and different from the account key.\nTip: paste any 32+ character string to continue.' });
+  else if (G.drift) Object.assign(G, { cls: 'err', out: `HTTP 409 Conflict\nYou confirmed $${g[3].toFixed(2)}/h but the catalogue re-read now says $${(g[3] * 1.35).toFixed(2)}/h.\nNothing was created. Check the new price and confirm again.` });
+  else { G.pods.push({ name: 'demo-pod-0' + (G.pods.length + 1), gpu: g[0], price: g[3] }); Object.assign(G, { cls: 'ok', out: `HTTP 201 Created\npod: demo-pod-0${G.pods.length} · ${g[0]} · $${g[3].toFixed(2)}/h\nimage: vllm/vllm-openai · --tensor-parallel-size 1\nmodel: ${G.hf}\nendpoint ready in ~3 min · it is billed until you stop it` }); }
+  render();
+}
+
+// ---------- Prove dell'app ----------
+const C = { sec: '', br: '', web: '' };
+function checksView() {
+  return `<section class="page" aria-labelledby="chk-title"><div class="section-head"><h2 class="big" id="chk-title">App checks</h2><p>Check the test page’s HTTP answer and open it in an isolated browser. The address comes from the local settings file; the model can ask for these checks only through allowed tools.</p></div>
+    <div class="grid3">
+      <div class="panel"><div class="panel-head"><h3>Page security</h3></div><p>https://staging.example.com/</p><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button class="btn subtle" id="c-sec">Check HTTP answer</button>${C.sec ? '<button class="btn subtle" id="c-sec-chat">Analyse in chat</button>' : ''}</div>${C.sec ? `<pre class="out">${C.sec}</pre>` : ''}</div>
+      <div class="panel"><div class="panel-head"><h3>Playwright MCP</h3></div><p>Opens the test page in an isolated Chrome and reports what loaded.</p><div style="margin-top:10px"><button class="btn subtle" id="c-br">Open test page</button></div>${C.br ? `<pre class="out">${C.br}</pre>` : ''}</div>
+      <div class="panel"><div class="panel-head"><h3>Offline check</h3></div><p>Online, offline and reconnect phases on a commit, in Docker without network.</p><div style="margin-top:10px"><button class="btn subtle" id="c-off">Run it in a chat</button></div></div>
+    </div></section>`;
+}
+
+// ---------- render ----------
+function render() {
+  side();
+  $('#main').innerHTML = S.page === 'chat' ? chatView() : S.page === 'connections' ? connectionsView() : checksView();
+  const m = $('#main'), on = (s, f) => { const el = m.querySelector(s); if (el) el.onclick = f; };
+  if (S.page === 'chat') {
+    $('#composer').onsubmit = send;
+    $('#prompt').oninput = e => { cur().draft = e.target.value; };
+    $('#dest').onchange = e => { S.dest = e.target.value; render(); };
+    const ck = $('#cloud-ok'); if (ck) ck.onchange = () => { S.cloudOk = ck.checked; render(); };
+    on('#ctx-btn', openCtx); on('#open-ctx', openCtx);
+    on('#git-files', () => toastStatus('Up to six files from the current commit, 40 KB in all. You can read them before attaching. If the copy changes, you pick them again.'));
+    on('#manage', () => toastStatus('Rename, move to a project, archive or delete: deleting asks for confirmation and removes the file from disk.'));
+    m.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => { b.textContent = 'Copied'; });
+    const sc = $('#scroll'); sc.scrollTop = sc.scrollHeight;
+  }
+  if (S.page === 'connections') {
+    $('#pod-form').onsubmit = createPod;
+    m.querySelectorAll('[data-gpu]').forEach(b => b.onclick = () => { Object.assign(G, { sel: +b.dataset.gpu, drift: false, tok: $('#tok').value, pay: $('#pay').checked, out: 'GPU selected. Create the pod when ready.', cls: '' }); render(); });
+    m.querySelectorAll('[data-stop]').forEach(b => b.onclick = () => { G.pods.splice(+b.dataset.stop, 1); Object.assign(G, { out: 'Pod stopped. Billing ended.', cls: 'ok' }); render(); });
+    on('#drift', () => { Object.assign(G, { drift: true, tok: $('#tok').value, pay: $('#pay').checked, cls: '', out: 'Someone else rented the last cheap GPUs: the live price is now higher than the one you are confirming.' }); render(); });
+    on('#use-key', () => { const k = $('#cloud-key'); k.value = ''; k.placeholder = 'Key kept in memory for this opening'; });
+  }
+  if (S.page === 'checks') {
+    on('#c-sec', () => { C.sec = 'HTTP 200 · https://staging.example.com/\n✓ strict-transport-security: max-age=31536000\n✓ content-security-policy: default-src \'self\'\n✓ x-content-type-options: nosniff\n! referrer-policy: missing\n✓ no cookies without Secure'; render(); });
+    on('#c-sec-chat', () => { const s = SESSIONS[0]; S.sid = s.id; s.draft = 'The test page has no Referrer-Policy header. What should it be and why?'; go('chat'); });
+    on('#c-br', () => { C.br = 'opened in an isolated Chrome · 1.8 s\ntitle: Demo shop\n24 requests · 0 failed\nconsole: 0 errors, 1 warning\nscreenshot stored with the result'; render(); });
+    on('#c-off', () => openSession('offline'));
+  }
+}
+function openCtx() {
+  const s = cur(), chars = s.turns.reduce((n, t) => n + (t.u || t.text || '').length, 0) + (s.draft || '').length;
+  const tok = Math.round(chars / 4) + (s.files.length ? 1650 : 0), win = 32768;
+  $('#ctx-dl').innerHTML = `<dt>Destination</dt><dd>${DEST[S.dest].label} · ${DEST[S.dest].model}</dd><dt>History sent</dt><dd>${s.turns.filter(t => t.u || t.d).length} turns</dd><dt>Git files</dt><dd>${s.files.length ? s.files.join(', ') : 'none sent'}</dd><dt>Reply limit</dt><dd>512 tokens</dd><dt>Estimate</dt><dd>~${tok.toLocaleString('en')} of ${win.toLocaleString('en')} tokens<div class="meter"><i style="width:${Math.max(2, tok / win * 100)}%"></i></div></dd>`;
+  $('#ctx').showModal();
+}
+$('#ctx-close').onclick = () => $('#ctx').close();
+
+// Link diretti: #compare #review #offline #models #connections (#gpu) #checks; vecchi #check
+const h = location.hash.slice(1);
+if (h === 'connections' || h === 'gpu') S.page = 'connections';
+else if (h === 'checks') S.page = 'checks';
+else if (h === 'check') S.sid = 'offline';
+else if (SESSIONS.some(s => s.id === h)) S.sid = h;
+render();
+if (location.search.includes('run')) $('#send').click();
+</script>
+</body>
+</html>

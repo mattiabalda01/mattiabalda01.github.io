@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo - Office AI Assistants</title>
+<meta name="description" content="Interactive demo with made-up data: one AI assistant per team with its own tools, a files page from a signed link, a management page and an optional first-access questionnaire.">
+<style>
+  /* Demo ricostruita da zero: stessa struttura dell'app vera, palette neutra. */
+  :root { color-scheme: light; --text: #1d1d1f; --muted: #6b6b70; --line: #e5e5e7; --side: #f7f7f8; --hover: #ececef; --accent: #8a4b2c; --accent-soft: #f6ece6; --ok: #2f6b3a; font: 15px/1.55 system-ui, "Segoe UI", sans-serif; }
+  * { box-sizing: border-box; } [hidden] { display: none !important; }
+  body { margin: 0; color: var(--text); background: #fff; }
+  button, input, select, textarea { font: inherit; color: inherit; } button { cursor: pointer; }
+  :focus-visible { outline: 3px solid #d7a184; outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  @keyframes in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+  @keyframes dots { 0%, 80%, 100% { opacity: .2; } 40% { opacity: 1; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .demo-bar { position: fixed; inset: 0 0 auto 0; z-index: 30; height: 38px; display: flex; align-items: center; gap: 14px; padding: 0 14px; background: #161618; color: #c4c4c8; font-size: 12.5px; white-space: nowrap; overflow-x: auto; }
+  .demo-bar a { color: #fff; font-weight: 600; text-decoration: none; }
+  .demo-bar .pages { display: flex; gap: 4px; margin-left: auto; }
+  .demo-bar .pages button { border: 1px solid #3a3a3e; background: #232326; color: #ddd; border-radius: 6px; padding: 3px 10px; font-size: 12px; }
+  .demo-bar .pages button[aria-current="page"] { background: #fff; color: #111; border-color: #fff; }
+  .view { padding-top: 38px; min-height: 100dvh; }
+
+  /* Chat in stile LibreChat */
+  .chat-app { display: grid; grid-template-columns: 260px minmax(0, 1fr); height: 100dvh; padding-top: 38px; }
+  .nav { background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 10px; gap: 6px; overflow: auto; }
+  .nav .top { display: flex; justify-content: space-between; align-items: center; padding: 4px 6px 8px; }
+  .icon-btn { border: 0; background: none; border-radius: 8px; width: 36px; height: 36px; display: grid; place-items: center; color: var(--text); }
+  .icon-btn:hover { background: var(--hover); }
+  .nav .new { display: flex; align-items: center; gap: 10px; border: 0; background: none; border-radius: 8px; padding: 8px 10px; text-align: left; font-weight: 500; }
+  .nav .new:hover { background: var(--hover); }
+  .nav .search { margin: 2px 4px 6px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); background: #fff; font-size: 13.5px; }
+  .nav h4 { margin: 10px 10px 2px; font-size: 11.5px; color: var(--muted); font-weight: 600; }
+  .nav .conv { border: 0; background: none; text-align: left; padding: 7px 10px; border-radius: 8px; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nav .conv:hover { background: var(--hover); } .nav .conv[aria-current="true"] { background: #e7e7ea; }
+  .nav .me { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 8px; font-size: 13.5px; }
+  .avatar { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 12px; font-weight: 700; flex: none; }
+  .main { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; min-height: 0; }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 8px 14px; }
+  .agent-picker { position: relative; }
+  .agent-picker > button { display: flex; align-items: center; gap: 8px; border: 0; background: none; border-radius: 10px; padding: 6px 10px; font-weight: 600; font-size: 15px; }
+  .agent-picker > button:hover { background: var(--hover); }
+  .agent-picker .menu { position: absolute; top: 44px; left: 0; z-index: 5; width: 300px; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 34px #0000001f; padding: 6px; animation: in .15s ease-out both; }
+  .menu h5 { margin: 6px 10px 4px; font-size: 11.5px; color: var(--muted); font-weight: 600; }
+  .menu button { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; border-radius: 8px; padding: 8px 10px; text-align: left; }
+  .menu button:hover { background: var(--hover); }
+  .menu small { display: block; color: var(--muted); font-size: 12px; }
+  .bar .model { margin-left: auto; font-size: 12.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 3px 10px; }
+  .messages { overflow: auto; padding: 8px 18px 20px; }
+  .col { max-width: 760px; margin: 0 auto; }
+  .hello { text-align: center; margin: 14vh 0 0; }
+  .hello .avatar { width: 54px; height: 54px; font-size: 20px; margin: 0 auto 14px; }
+  .hello h2 { margin: 0; font-size: 22px; font-weight: 600; } .hello p { color: var(--muted); margin: 6px 0 0; }
+  .msg { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; padding: 14px 0; animation: in .25s ease-out both; }
+  .msg .who { font-weight: 600; font-size: 14px; margin-bottom: 2px; }
+  .msg .body p { margin: 0 0 8px; }
+  .tool { display: inline-flex; flex-direction: column; margin: 4px 0 6px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; max-width: 100%; animation: in .2s ease-out both; }
+  .tool summary { list-style: none; display: flex; gap: 8px; align-items: center; padding: 6px 11px; cursor: pointer; color: var(--muted); }
+  .tool summary::-webkit-details-marker { display: none; }
+  .tool summary b { color: var(--text); font-weight: 600; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+  .tool .spin { width: 13px; height: 13px; border: 2px solid #c9c9cf; border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
+  .tool .ok { color: var(--ok); font-weight: 700; }
+  .tool pre { margin: 0; padding: 8px 11px; border-top: 1px solid var(--line); background: #fafafa; font: 12px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; border-radius: 0 0 10px 10px; }
+  .filecard { display: inline-flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 12px; padding: 9px 13px; margin: 4px 0 8px; }
+  .filecard .ico { width: 34px; height: 34px; border-radius: 8px; background: #e9743f; color: #fff; display: grid; place-items: center; font-size: 11px; font-weight: 700; }
+  .filecard small { display: block; color: var(--muted); font-size: 12px; }
+  .news { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: 9px 12px; border-radius: 0 8px 8px 0; font-size: 14px; margin-top: 6px; }
+  .news + .news { margin-top: 6px; }
+  .typing span { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #999; margin-right: 3px; animation: dots 1.2s infinite; }
+  .typing span:nth-child(2) { animation-delay: .15s; } .typing span:nth-child(3) { animation-delay: .3s; }
+  .blocked { border: 1px dashed #d4b5a4; background: #fcf7f4; border-radius: 10px; padding: 9px 12px; font-size: 13.5px; }
+  .composer-wrap { padding: 0 18px 14px; }
+  .composer { max-width: 760px; margin: 0 auto; border: 1px solid #d9d9de; border-radius: 22px; padding: 8px 8px 8px 14px; display: flex; align-items: flex-end; gap: 8px; box-shadow: 0 4px 18px #0000000d; background: #fff; }
+  .composer textarea { flex: 1; border: 0; resize: none; min-height: 26px; max-height: 160px; padding: 6px 0; background: none; }
+  .composer textarea:focus-visible { outline: none; }
+  .send { width: 36px; height: 36px; border-radius: 50%; border: 0; background: #1d1d1f; color: #fff; display: grid; place-items: center; flex: none; }
+  .send:disabled { background: #c9c9cf; cursor: not-allowed; }
+  .hint { max-width: 760px; margin: 6px auto 0; text-align: center; font-size: 12px; color: var(--muted); }
+  .suggest { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin: 22px 0 0; }
+  .suggest button { border: 1px solid var(--line); background: #fff; border-radius: 12px; padding: 9px 13px; font-size: 13.5px; text-align: left; max-width: 300px; }
+  .suggest button:hover { background: var(--side); }
+  a.fake { color: var(--accent); font-weight: 600; cursor: pointer; }
+
+  /* Pagine scritte da zero (File, Gestione, Questionario): volutamente semplici */
+  .plain { max-width: 980px; margin: 0 auto; padding: 24px; animation: in .25s ease-out both; }
+  .plain h1 { font-size: 1.5rem; margin: 0 0 4px; } .plain h2 { font-size: 1.15rem; margin: 0 0 10px; }
+  .plain p.nota { color: #858589; margin-top: 0; }
+  .plain header { display: flex; justify-content: space-between; align-items: start; gap: 16px; }
+  .plain section { margin-top: 28px; }
+  .plain label { display: grid; gap: 4px; font-weight: 600; }
+  .plain input, .plain select, .plain textarea, .plain button { font: inherit; padding: 8px 10px; border: 1px solid #8884; border-radius: 8px; }
+  .plain button { background: var(--accent); color: #fff; border: 0; }
+  .plain button.secondario { background: transparent; color: inherit; border: 1px solid #8884; }
+  .plain table { width: 100%; border-collapse: collapse; }
+  .plain th, .plain td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #8884; vertical-align: middle; }
+  .plain td.azioni { white-space: nowrap; text-align: right; } .plain td.azioni a { color: var(--accent); margin-right: 8px; }
+  .plain .carica { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; padding: 16px; border: 1px dashed #8884; border-radius: 12px; }
+  .plain .stato { margin-top: 8px; min-height: 1.5em; }
+  .plain .stato.err { color: #b0392b; font-weight: 600; }
+  .plain tr.new td { animation: flash 1.6s ease-out; } @keyframes flash { from { background: var(--accent-soft); } }
+  .proposta { border: 1px solid #8884; border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+  .proposta .etichetta { font-size: .85rem; color: #858589; margin-bottom: 6px; }
+  .proposta textarea, .quaderno textarea { width: 100%; min-height: 64px; resize: vertical; }
+  .bottoni { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+  .quaderno summary { cursor: pointer; font-weight: 600; }
+  .quaderno textarea { min-height: 120px; margin-top: 6px; }
+  .quiz-bg { background: #f6f4f1; min-height: 100dvh; }
+  .quiz { max-width: 760px; }
+  .quiz fieldset { border: 1px solid #8884; border-radius: 12px; padding: 16px; margin: 0 0 16px; background: #fff; }
+  .quiz legend { font-weight: 600; padding: 0 6px; }
+  .quiz .facoltativa { font-weight: 400; color: #858589; font-size: .9em; }
+  .quiz .opzioni { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 16px; margin-bottom: 8px; }
+  .quiz .opzioni label { display: flex; gap: 8px; align-items: center; font-weight: 400; }
+  .quiz .opzioni input { accent-color: var(--accent); }
+  .quiz input[type=text], .quiz textarea { width: 100%; } .quiz textarea { min-height: 80px; resize: vertical; }
+  .quiz button.invia { font-size: 1.05rem; padding: 12px 20px; }
+  .fatto { padding: 20px; border-radius: 12px; background: var(--accent-soft); color: #5d311b; margin-bottom: 16px; animation: in .25s ease-out both; }
+  @media (max-width: 760px) { .chat-app { grid-template-columns: 1fr; } .nav { display: none; } .demo-bar span.note { display: none; } }
+</style>
+</head>
+<body>
+<div class="demo-bar"><a href="../../projects/office-ai-assistants.html">← Case study</a><span class="note">Interactive demo · names, files and data are made up · the real product runs on an office PC and is in Italian</span>
+  <div class="pages" role="group" aria-label="Demo pages"><button data-go="chat">Chat</button><button data-go="files">Files page</button><button data-go="admin">Management</button><button data-go="quiz">First access</button></div></div>
+
+<!-- Chat -->
+<div class="chat-app" id="v-chat">
+  <aside class="nav" aria-label="Conversations">
+    <div class="top"><span style="font-weight:700">Office assistants</span><button class="icon-btn" aria-label="Close sidebar" title="Demo">⟨</button></div>
+    <button class="new" id="new-chat"><span aria-hidden="true">✎</span> New chat</button>
+    <input class="search" placeholder="Search messages" aria-label="Search messages">
+    <h4>Today</h4><button class="conv" aria-current="true" id="conv-now">Spring event presentation</button>
+    <h4>Previous 7 days</h4><button class="conv">Newsletter March: three subject lines</button><button class="conv">Subtitles for the interview video</button><button class="conv">Instagram captions for the fair</button>
+    <div class="me"><span class="avatar" style="background:#5b5b62">DC</span><span>Demo Colleague<br><small style="color:var(--muted)">Communications team</small></span></div>
+  </aside>
+  <section class="main">
+    <div class="bar"><div class="agent-picker"><button id="picker" aria-haspopup="true" aria-expanded="false"><span class="avatar" id="agent-av" style="width:24px;height:24px;font-size:10px"></span><span id="agent-name"></span> <span aria-hidden="true">▾</span></button>
+      <div class="menu" id="menu" hidden><h5>Your team’s agents</h5><button data-agent="comm"><span class="avatar" style="background:#8a4b2c">C</span><span>Communications<small>files, documents, presentations, videos</small></span></button><button data-agent="coach"><span class="avatar" style="background:#4d6b55">AI</span><span>AI Coach<small>safe use of AI and data, for everyone</small></span></button>
+        <h5>Other teams (shown for the demo)</h5><button data-agent="partner"><span class="avatar" style="background:#6a6a92">P</span><span>Partners<small>its tools are blocked for your account</small></span></button></div></div>
+      <span class="model" id="model">local model · on the office PC</span></div>
+    <div class="messages" id="messages"><div class="col" id="col"></div></div>
+    <div class="composer-wrap"><form class="composer" id="composer"><textarea id="prompt" rows="1" aria-label="Message"></textarea><button class="send" id="send" aria-label="Send">↑</button></form>
+      <p class="hint">Assistants can make mistakes: check names and numbers. Your chats stay on the office PC.</p></div>
+  </section>
+</div>
+
+<!-- Pagina File -->
+<div class="view" id="v-files" hidden><div class="plain">
+  <header><div><h1>Communications files</h1><p class="nota"><b>documents</b>: material the assistant can read and search. <b>work</b>: files the assistant created (presentations, documents, videos).</p></div><button class="secondario" id="f-exit">Sign out</button></header>
+  <p class="nota" style="font-size:.88rem">Opened from a personal link the assistant gave you in chat: signed, valid for 2 hours, it opens only your team’s folder. No password to remember.</p>
+  <section><div class="carica"><label>File to upload<select id="f-pick"><option>Event-photo-01.jpg (demo)</option><option>Speaker-bio.docx (demo)</option></select></label><label>Folder<select id="f-folder"><option value="documents">documents</option><option value="work">work</option></select></label><button id="f-up">Upload</button></div><div class="stato" id="f-stato" role="status"></div></section>
+  <section><table><thead><tr><th>File</th><th>Folder</th><th>Size</th><th>Modified</th><th></th></tr></thead><tbody id="f-rows"></tbody></table></section>
+</div></div>
+
+<!-- Pagina di gestione -->
+<div class="view" id="v-admin" hidden><div class="plain">
+  <header><div><h1>Platform management</h1><p class="nota" id="a-count"></p></div><button class="secondario">Sign out</button></header>
+  <div class="stato" id="a-stato" role="status"></div>
+  <section><h2>News for colleagues</h2><p class="nota">Assistants mention each one once to every colleague, at the end of an answer (3 at most). Approved practices become news on their own. Every week a short tip on AI and data is added too.</p>
+    <div class="proposta"><textarea id="n-text" aria-label="News text">From Monday the Communications assistant can add subtitles to videos: upload the video and ask for subtitles.</textarea><div class="bottoni"><select id="n-who" aria-label="Audience"><option value="">For everyone</option><option value="Communications">Communications only</option><option value="Partners">Partners only</option></select><button id="n-pub">Publish</button></div></div>
+    <div id="n-list"></div></section>
+  <section id="a-areas"></section>
+</div></div>
+
+<!-- Questionario di primo accesso -->
+<div class="view quiz-bg" id="v-quiz" hidden><div class="plain quiz">
+  <h1>Tell the assistants about your work</h1>
+  <p class="nota">Every question is optional. Answers are saved under your internal account id, without name or email, and are deleted after a year without updates. You can change them whenever you like from the chat.</p>
+  <div id="q-done" hidden class="fatto"><b>Thank you, saved.</b><br>From the next conversation the assistants know your role, your tools and your preferences.</div>
+  <form id="q-form">
+    <fieldset><legend>Your role</legend><input type="text" value="Social media manager" aria-label="Role"></fieldset>
+    <fieldset><legend>Programs you use every week</legend><div class="opzioni" id="q-progs"></div><input type="text" placeholder="Other (write here)" aria-label="Other programs"></fieldset>
+    <fieldset><legend>What would you like to speed up? <span class="facoltativa">(for example: adapting a text to each social network)</span></legend><textarea aria-label="Tasks to speed up">Adapting the same text to each social network</textarea></fieldset>
+    <fieldset><legend>May the assistant use Claude (an external service) for you?</legend><div class="opzioni" id="q-claude"><label><input type="radio" name="claude" value="yes"> Yes</label><label><input type="radio" name="claude" value="ask" checked> Only after asking me</label><label><input type="radio" name="claude" value="no"> No, local model only</label></div><p class="nota" id="q-claude-note" style="margin:6px 0 0;font-size:.88rem"></p></fieldset>
+    <button type="submit" class="invia">Save</button> <button type="button" class="secondario" id="q-skip">Skip for now</button>
+  </form>
+</div></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+// ---------- Navigazione tra le pagine ----------
+function go(v) {
+  ['chat', 'files', 'admin', 'quiz'].forEach(k => { $('#v-' + k).hidden = k !== v; });
+  document.querySelectorAll('[data-go]').forEach(b => { if (b.dataset.go === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  history.replaceState(null, '', '#' + v); scrollTo(0, 0);
+}
+document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
+
+// ---------- Chat ----------
+const AGENTS = { comm: { name: 'Communications', av: 'C', color: '#8a4b2c', hello: 'Presentations, documents, videos and the team’s files.' }, coach: { name: 'AI Coach', av: 'AI', color: '#4d6b55', hello: 'Ask how to use AI safely, with examples from your work.' }, partner: { name: 'Partners', av: 'P', color: '#6a6a92', hello: 'This agent belongs to another team.' } };
+const C = { agent: 'comm', step: 0, busy: false, newsShown: false, msgs: [] };
+const FIRST = 'Can you make a 5-slide presentation for the spring members event? Use our tone of voice.';
+const SECOND = 'Great. Where do I find it later?';
+function setAgent(k) {
+  C.agent = k; const a = AGENTS[k];
+  $('#agent-av').textContent = a.av; $('#agent-av').style.background = a.color; $('#agent-name').textContent = a.name;
+  $('#menu').hidden = true; $('#picker').setAttribute('aria-expanded', 'false');
+  C.msgs = []; C.step = 0; drawChat();
+  $('#prompt').value = k === 'comm' ? FIRST : k === 'coach' ? 'Can I paste a members list into an online AI chat?' : 'Prepare the partner agreement summary for this month.';
+}
+$('#picker').onclick = () => { const m = $('#menu'); m.hidden = !m.hidden; $('#picker').setAttribute('aria-expanded', String(!m.hidden)); };
+document.querySelectorAll('[data-agent]').forEach(b => b.onclick = () => setAgent(b.dataset.agent));
+document.addEventListener('click', e => { if (!e.target.closest('.agent-picker')) { $('#menu').hidden = true; $('#picker').setAttribute('aria-expanded', 'false'); } });
+$('#new-chat').onclick = () => setAgent(C.agent);
+
+function msgHtml(m) {
+  if (m.user) return `<div class="msg"><span class="avatar" style="background:#5b5b62">DC</span><div><div class="who">You</div><div class="body"><p>${esc(m.user)}</p></div></div></div>`;
+  const a = AGENTS[C.agent];
+  return `<div class="msg"><span class="avatar" style="background:${a.color}">${a.av}</span><div><div class="who">${a.name}</div><div class="body">${m.parts.map(p => p.tool ? `<details class="tool" ${p.open ? 'open' : ''}><summary>${p.done ? '<span class="ok">✓</span> Ran' : '<span class="spin" aria-hidden="true"></span> Running'} <b>${p.tool}</b></summary><pre>${esc(p.detail)}</pre></details><br>` : p.typing ? '<span class="typing" aria-label="Writing"><span></span><span></span><span></span></span>' : p.html).join('')}</div></div></div>`;
+}
+function drawChat() {
+  const a = AGENTS[C.agent];
+  $('#col').innerHTML = C.msgs.length ? C.msgs.map(msgHtml).join('') : `<div class="hello"><span class="avatar" style="background:${a.color}">${a.av}</span><h2>${a.name}</h2><p>${a.hello}</p>${C.agent === 'comm' ? `<div class="suggest"><button data-sug="${esc(FIRST)}">Make a presentation for the spring event</button><button data-sug="Write three subject lines for the March newsletter.">Three subject lines for the newsletter</button></div>` : ''}</div>`;
+  $('#col').querySelectorAll('[data-sug]').forEach(b => b.onclick = () => { $('#prompt').value = b.dataset.sug; $('#prompt').focus(); });
+  $('#col').querySelectorAll('[data-link]').forEach(l => l.onclick = e => { e.preventDefault(); go(l.dataset.link); });
+  $('#send').disabled = C.busy;
+  const box = $('#messages'); box.scrollTop = box.scrollHeight;
+}
+async function toolStep(bot, name, detail, ms = 700) { const p = { tool: name, detail, done: false }; bot.parts.push(p); drawChat(); await wait(ms); p.done = true; drawChat(); }
+async function reply(text) {
+  C.busy = true; C.msgs.push({ user: text }); const bot = { parts: [] }; C.msgs.push(bot); drawChat(); await wait(350);
+  const finish = async html => { const t = { typing: true }; bot.parts.push(t); drawChat(); await wait(650); bot.parts.splice(bot.parts.indexOf(t), 1, { html }); };
+  if (C.agent === 'partner') {
+    await toolStep(bot, 'search_documents("partner agreements")', 'refused by the server: this account belongs to Communications\nthe Partners tools are not available to you', 600);
+    await finish('<div class="blocked">I can’t open the Partners team’s files or tools from your account. I can still answer general questions, without any of that team’s documents.</div><p style="margin-top:8px;color:var(--muted);font-size:13px">The block is on the server, not in the prompt: every request carries the user’s identity, and each tool checks it.</p>');
+  } else if (C.agent === 'coach') {
+    await finish('<p>Better not. A members list contains personal data: in an external chat it leaves the office and you lose control over it.</p><p>Use the office assistants instead: they run on the office PC. If you only need the structure, replace names with made-up ones first.</p>');
+  } else if (C.step === 0 && /presentation|slide/i.test(text)) {
+    await toolStep(bot, 'search_documents("tone of voice")', '1 document found · Brand-tone-of-voice.pdf · 3 passages used');
+    await toolStep(bot, 'create_presentation(title: "Spring members event", slides: 5)', 'saved in work/Spring-event-plan.pptx · 412 KB', 1100);
+    let news = '';
+    if (!C.newsShown) { C.newsShown = true; news = '<div class="news"><b>News:</b> from Monday I can add subtitles to videos. Upload the video and ask.</div><div class="news"><b>AI tip of the week:</b> AI makes mistakes with confidence. Check every number and name before publishing.</div>'; }
+    await finish(`<p>Done. I followed <i>Brand-tone-of-voice.pdf</i>: short sentences, direct questions, no jargon. Five slides: opening, programme, speakers, how to sign up, thanks.</p><div class="filecard"><span class="ico">PPTX</span><span><b>Spring-event-plan.pptx</b><small>412 KB · download link valid 7 days</small></span></div>${news}`);
+    C.step = 1; setTimeout(() => { if (!$('#prompt').value) $('#prompt').value = SECOND; }, 0);
+  } else if (C.step >= 1 && /where|find|later/i.test(text)) {
+    await toolStep(bot, 'files_page()', 'personal link created · signed · valid 2 hours · Communications folder only');
+    await finish('<p>Everything is on your team’s files page: <a class="fake" href="#files" data-link="files">open the Communications files</a>. No password: the link works for 2 hours and only for you.</p><p style="color:var(--muted);font-size:13px">The news above is not repeated: each colleague hears it once.</p>');
+    C.step = 2;
+  } else {
+    await finish('<p>Here are three options:</p><p>1. Spring is here: are you joining us?<br>2. Three dates not to miss in March<br>3. What changes for members this month</p>');
+  }
+  C.busy = false; drawChat();
+}
+$('#composer').onsubmit = e => { e.preventDefault(); const t = $('#prompt').value.trim(); if (!t || C.busy) return; $('#prompt').value = ''; reply(t); };
+$('#prompt').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#composer').requestSubmit(); } };
+
+// ---------- Pagina File ----------
+const FILES = [['Spring-event-plan.pptx', 'work', '412 KB', 'today 10:42'], ['Newsletter-March-draft.docx', 'work', '38 KB', 'yesterday'], ['Interview-subtitles.srt', 'work', '9 KB', '3 days ago'], ['Brand-tone-of-voice.pdf', 'documents', '1.2 MB', '2 weeks ago'], ['Social-calendar-Q2.xlsx', 'documents', '64 KB', '3 weeks ago']];
+let fresh = -1;
+function drawFiles() {
+  $('#f-rows').innerHTML = FILES.length ? FILES.map((f, i) => `<tr class="${i === fresh ? 'new' : ''}"><td>${esc(f[0])}</td><td>${f[1]}</td><td>${f[2]}</td><td>${f[3]}</td><td class="azioni"><a href="#files" data-dl="${i}">Download</a><button class="secondario" data-bin="${i}">Move to bin</button></td></tr>`).join('') : '<tr><td colspan="5">No files yet.</td></tr>';
+  document.querySelectorAll('[data-dl]').forEach(a => a.onclick = e => { e.preventDefault(); $('#f-stato').className = 'stato'; $('#f-stato').textContent = 'Demo: in the real page the file downloads.'; });
+  document.querySelectorAll('[data-bin]').forEach(b => b.onclick = () => { const f = FILES[+b.dataset.bin]; if (!confirm(`Move ${f[0]} to the bin? It can be recovered from the bin folder on the PC.`)) return; FILES.splice(+b.dataset.bin, 1); fresh = -1; $('#f-stato').className = 'stato'; $('#f-stato').textContent = `${f[0]} moved to the bin.`; drawFiles(); });
+}
+$('#f-up').onclick = async () => {
+  const name = $('#f-pick').value.replace(' (demo)', ''), folder = $('#f-folder').value, st = $('#f-stato');
+  if (FILES.some(f => f[0] === name)) { st.className = 'stato err'; st.textContent = `${name}: a file with this name already exists in the folder.`; return; }
+  st.className = 'stato'; st.textContent = `Uploading ${name} (1 of 1)…`; await wait(700);
+  FILES.unshift([name, folder, name.endsWith('jpg') ? '2.3 MB' : '22 KB', 'just now']); fresh = 0; st.textContent = `${name} uploaded to ${folder}.${folder === 'documents' ? ' The assistant can search it from the next message.' : ''}`; drawFiles();
+};
+$('#f-exit').onclick = () => { $('#f-stato').className = 'stato'; $('#f-stato').textContent = 'Signed out. To come back, ask the assistant for a new link.'; };
+
+// ---------- Pagina di gestione ----------
+const PROPOSALS = [{ id: 1, area: 'Communications', date: '9 December 2026', why: 'asked three times this month', text: 'Instagram captions: at most 2 hashtags, always end with a question to the reader.' }];
+const NOTEBOOK = { Communications: '- Newsletter subject lines: under 50 characters, no all-caps.\n- Event posters: dates always as "Mon 11 January".', Partners: '' };
+const NEWS = [{ date: '1 December 2026', who: 'everyone', text: 'The AI Coach now answers questions on the AI Act with examples from office work.' }];
+function drawAdmin() {
+  const n = PROPOSALS.length;
+  $('#a-count').textContent = `${n ? `${n} proposal${n > 1 ? 's' : ''} waiting.` : 'No proposals waiting.'} You can correct the text before approving. Discard proposals with names, personal data or one-off things.`;
+  $('#n-list').innerHTML = NEWS.length ? NEWS.map((x, i) => `<div class="proposta"><div class="etichetta">${x.date} - ${x.who}${x.auto ? ' - from the notebook' : ''}</div><div>${esc(x.text)}</div><div class="bottoni"><button class="secondario" data-unnews="${i}">Remove</button></div></div>`).join('') : '<p class="nota">No news in the last 60 days.</p>';
+  $('#a-areas').innerHTML = ['Communications', 'Partners'].map(a => { const ps = PROPOSALS.filter(p => p.area === a); return `<section><h2>${a}</h2>${ps.length ? ps.map(p => `<div class="proposta" data-pid="${p.id}"><div class="etichetta">Proposed on ${p.date} - why: ${p.why} · author not recorded</div><textarea aria-label="Practice text">${esc(p.text)}</textarea><div class="bottoni"><button data-dec="ok">Approve</button><button class="secondario" data-dec="no">Discard</button></div></div>`).join('') : '<p class="nota">No proposals waiting.</p>'}
+    <details class="quaderno"><summary>${a} notebook (${NOTEBOOK[a].trim() ? 'edit' : 'empty: you can write it'})</summary><p class="nota">One practice per line, starting with "- ". The team’s assistants re-read it in every conversation: keep it short and concrete. No names or personal data.</p><textarea aria-label="${a} notebook" data-nb="${a}">${esc(NOTEBOOK[a])}</textarea><div class="bottoni"><button data-save="${a}">Save the notebook</button></div></details></section>`; }).join('');
+  document.querySelectorAll('[data-dec]').forEach(b => b.onclick = () => {
+    const box = b.closest('.proposta'), p = PROPOSALS.find(x => x.id === +box.dataset.pid), text = box.querySelector('textarea').value.trim();
+    PROPOSALS.splice(PROPOSALS.indexOf(p), 1);
+    if (b.dataset.dec === 'ok') { NOTEBOOK[p.area] = (NOTEBOOK[p.area] + '\n- ' + text).trim(); NEWS.unshift({ date: 'today', who: p.area, auto: true, text }); say(`Approved: added to the ${p.area} notebook and published as news for that team.`); }
+    else say('Discarded. Nobody is notified.');
+    drawAdmin();
+  });
+  document.querySelectorAll('[data-save]').forEach(b => b.onclick = () => { NOTEBOOK[b.dataset.save] = document.querySelector(`[data-nb="${b.dataset.save}"]`).value; say(`${b.dataset.save} notebook saved. Assistants use it from the next conversation.`); drawAdmin(); });
+  document.querySelectorAll('[data-unnews]').forEach(b => b.onclick = () => { NEWS.splice(+b.dataset.unnews, 1); say('News removed.'); drawAdmin(); });
+}
+function say(t, err) { const s = $('#a-stato'); s.className = 'stato' + (err ? ' err' : ''); s.textContent = t; }
+$('#n-pub').onclick = () => { const t = $('#n-text').value.trim(); if (t.length < 10) return say('Write the news first (at least a short sentence).', true); NEWS.unshift({ date: 'today', who: $('#n-who').value || 'everyone', text: t }); $('#n-text').value = ''; say('Published. Each assistant will mention it once, at the end of its next useful answer.'); drawAdmin(); };
+
+// ---------- Questionario ----------
+const progs = 'Canva|Excel|Meta Business Suite|Mailchimp|Word|PowerPoint'.split('|'), on = ['Canva', 'Meta Business Suite'];
+$('#q-progs').innerHTML = progs.map(p => `<label><input type="checkbox" ${on.includes(p) ? 'checked' : ''}> ${p}</label>`).join('');
+const claudeNote = { yes: 'The assistant may use Claude when it helps, within the office’s monthly budget.', ask: 'The assistant asks you each time before using Claude.', no: 'Claude is blocked by the server for you, whatever the agent tries. Only the local model answers.' };
+const syncNote = () => { $('#q-claude-note').textContent = claudeNote[document.querySelector('[name=claude]:checked').value]; };
+document.querySelectorAll('[name=claude]').forEach(r => r.onchange = syncNote); syncNote();
+$('#q-form').onsubmit = e => { e.preventDefault(); $('#q-done').hidden = false; $('#q-form').hidden = true; scrollTo(0, 0); };
+$('#q-skip').onclick = () => { $('#q-done').hidden = false; $('#q-done').innerHTML = '<b>Skipped.</b><br>The assistants work anyway. The link to this page stays valid if you change your mind.'; $('#q-form').hidden = true; };
+
+// ---------- Avvio e link diretti: #chat (conversazione completa) #files #admin #quiz ----------
+setAgent('comm'); drawFiles(); drawAdmin();
+const h = location.hash.slice(1);
+if (['files', 'admin', 'quiz'].includes(h)) go(h);
+else {
+  go('chat');
+  if (h === 'chat') (async () => { await reply(FIRST); await reply(SECOND); $('#prompt').value = ''; })();
+}
+</script>
+</body>
+</html>

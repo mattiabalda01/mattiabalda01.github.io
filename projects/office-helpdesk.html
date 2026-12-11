@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Office Helpdesk - case study</title>
+<meta name="description" content="Self-hosted helpdesk for a small office: IT and facilities queues, roles, internal notes, a batch for external consultants and daily verified SQLite backups.">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap"><a class="brand" href="../index.html">Mattia Baldassarre</a><nav class="nav"><a href="../index.html#projects">Projects</a><a href="../index.html#experience">Experience</a><a href="../index.html#contact">Contact</a></nav></div></header>
+
+<main class="wrap case">
+  <p class="eyebrow">Work project · Compagnia delle Opere · 2026</p>
+  <h1>Office Helpdesk</h1>
+  <p class="lead">A self-hosted helpdesk for a small office. Colleagues open IT and facilities requests from the browser on the office network, and two handlers work them in separate queues. It also prepares the list of jobs for external consultants. No cloud, no subscriptions, a verified backup every day.</p>
+  <p class="meta"><span>Role: design and development</span><span>Status: in use</span><span>Code: private (employer's property)</span></p>
+  <div class="btns"><a class="btn primary" href="../demos/office-helpdesk/">Open the interactive demo →</a></div>
+  <p class="it" style="margin-top:22px"><strong>In italiano:</strong> web app interna per le richieste di assistenza IT e di manutenzione dell'ufficio. Gira su un PC dell'ufficio e i colleghi la usano dal browser: due code, stati con attesa e chiusura motivate, note interne riservate, riepilogo per i consulenti esterni e backup giornaliero verificato. Nessun servizio cloud e nessun costo di esercizio.</p>
+
+  <div class="facts">
+    <div class="fact"><b>27</b><span>integration tests, plus 4 browser end-to-end scripts</span></div>
+    <div class="fact"><b>28</b><span>HTTP routes in one Flask file</span></div>
+    <div class="fact"><b>11</b><span>SQLite tables</span></div>
+    <div class="fact"><b>78</b><span>backup archives, October to December 2026</span></div>
+  </div>
+
+  <div class="prose">
+    <h2>The problem</h2>
+    <p>The office has about ten people and two kinds of requests: computer problems, which I handle as the IT lead, and broken things, supplies and repairs, handled by an office manager. Requests had no single place, so nobody could see what was open, what was waiting and on whom. Part of the IT work goes to external consultants paid per job, so I also needed a clean list of what to send them and what to chase. The office wanted no subscriptions, no hosting and the data kept on an office PC.</p>
+
+    <h2>What I built</h2>
+    <ul>
+      <li><b>Two queues with stable numbers.</b> IT support and office &amp; facilities, with numbers like <code>IT-0042</code> that are never reused, not even after a deletion.</li>
+      <li><b>Requests that say how bad it is.</b> Title, description, device or place, an optional attachment, and the impact in plain words: "I can keep working", "I'm slowed down", "I'm blocked".</li>
+      <li><b>States that carry a reason:</b>
+        <ul>
+          <li>"Waiting" must say on whom (colleague, consultant or supplier) and what is missing;</li>
+          <li>"Closed" needs an outcome, which the requester sees;</li>
+          <li>reopening needs a reason.</li>
+        </ul></li>
+      <li><b>Replies and internal notes.</b> Replies are visible to the requester. Internal notes are visible only to the handlers of that area, and stay that way when a request moves to the other area, with the same number.</li>
+      <li><b>An overview for the handler:</b> clickable counters, the requests stuck for 72 hours or more, and a 7-day summary (copy, TXT, CSV) computed from the data and the history.</li>
+      <li><b>In-app notifications</b> stored per account. You are never notified of your own actions. While the tab is visible the app checks for news every 20 seconds and keeps your reply draft.</li>
+      <li><b>Requests to consultants (IT only).</b> I pick the tickets and the app writes a text split into "New requests" and "Follow-ups and reminders". I send it from Outlook, outside the app, then register the batch once, with a date and a reference.</li>
+      <li><b>Accounts and roles.</b> Managing accounts does not make you a ticket handler. Accounts can be deactivated and reactivated, and only those with no history can be deleted. A password change or a deactivation ends the open sessions.</li>
+      <li><b>It looks after itself:</b>
+        <ul>
+          <li>it starts when the office PC user logs in to Windows;</li>
+          <li>a supervisor restarts the server if the PC's address on the office Wi-Fi changes;</li>
+          <li>a ZIP backup with a hash manifest is made every day, and restoring one is covered by the tests.</li>
+        </ul></li>
+      <li>Layout for desktop and phone, checked at 390 and 320 px, with a dark theme.</li>
+    </ul>
+
+    <h2>Architecture</h2>
+    <div class="flow" aria-label="Architecture diagram">
+      <div class="node">Browsers on the office network<small>colleagues · IT and facilities handlers</small></div><span class="arrow">→</span>
+      <div class="node">Waitress + Flask<small>one app.py · app factory · 4 threads</small></div><span class="arrow">→</span>
+      <div class="node">SQLite in WAL mode<small>11 tables · foreign keys on</small></div>
+      <div class="node">Attachments on disk<small>random file names</small></div>
+    </div>
+    <div class="flow">
+      <div class="node">PowerShell supervisor<small>follows the office Wi-Fi address</small></div><span class="arrow">→ starts / restarts →</span>
+      <div class="node">Server</div>
+      <div class="node">Scheduled task<small>every day</small></div><span class="arrow">→</span>
+      <div class="node">ZIP backup<small>code · dependencies · data · SHA-256 manifest</small></div>
+    </div>
+    <div class="flow">
+      <div class="node">IT handler<small>copies the consultants' text</small></div><span class="arrow">→</span>
+      <div class="node">Outlook<small>sent by hand</small></div><span class="arrow">→</span>
+      <div class="node">"Register sending"<small>once per batch</small></div>
+    </div>
+    <p>The front end is a single-page app in plain JavaScript, with no framework and no build step. The selected ticket and the filters live in the URL, so a refresh, a direct link or the back button keep the context. Dependencies are copied into the project folder: nothing is installed globally on the PC.</p>
+
+    <h2>Technical choices I'm proud of</h2>
+    <ul>
+      <li><b>Security taken seriously for an internal app:</b>
+        <ul>
+          <li>a CSRF token and an Origin check on every change;</li>
+          <li>a strict Content-Security-Policy (<code>default-src 'self'</code>, no framing);</li>
+          <li>HttpOnly, SameSite=Strict cookies and a list of trusted hosts;</li>
+          <li>hashed passwords and a login limit per address (HTTP 429 after repeated failures);</li>
+          <li>a password version counter that ends every session after a reset or a deactivation.</li>
+        </ul></li>
+      <li><b>Permissions checked on the server</b>, by area and by role. Internal notes keep their visibility area even after a transfer or a role change, and a test covers it.</li>
+      <li><b>Attachments checked by content, not by extension.</b> PNG, JPEG, WEBP and PDF files must have the right signature; TXT must be UTF-8 with no null bytes. If the database write fails, the saved file is removed.</li>
+      <li><b>A consultants' batch that can't go wrong quietly:</b>
+        <ul>
+          <li>the preview never marks anything as sent;</li>
+          <li>registering the same batch twice changes nothing;</li>
+          <li>two batches can't contain the same ticket at the same time;</li>
+          <li>if a ticket moves to the other area after the preview, registration is refused (HTTP 409).</li>
+        </ul>Each case has its own test.</li>
+      <li><b>Backups while the server is running.</b> The SQLite backup API with a short write lock keeps the copy consistent. An incomplete archive is deleted, and the restore is tested in an empty folder.</li>
+      <li><b>Narrow network exposure.</b> The server listens only on the office network address and on loopback, not on every interface (for example, not on the VPN), without touching the firewall or the router.</li>
+      <li><b>No AI on purpose.</b> The weekly summary is computed from the event history, so it is cheap, repeatable and never invents anything.</li>
+    </ul>
+
+    <h2>Honest limits</h2>
+    <ul>
+      <li>It runs on a single office PC. The daily backup is the safety net, and there is no second server.</li>
+      <li>The connection still has to be checked on every colleague's device, and a test with a full restart of the PC has not been run yet.</li>
+      <li>There is no version control yet: the code history lives inside the backup archives.</li>
+      <li>I haven't measured usage yet (tickets handled, response times).</li>
+    </ul>
+
+    <h2>Tools and why I chose them</h2>
+    <ul>
+      <li><b>Python + Flask:</b> a small app with 28 routes doesn't need a big framework. Flask is easy to read, test and hand over.</li>
+      <li><b>Waitress:</b> a production WSGI server that runs natively on Windows; Gunicorn doesn't.</li>
+      <li><b>SQLite in WAL mode:</b> one file, no database server to install or maintain. WAL lets people read while someone writes, which is plenty for ten users.</li>
+      <li><b>Plain JavaScript, no framework:</b> no build step and no <code>node_modules</code> on the office PC. Anyone can open the files and understand them.</li>
+      <li><b>PowerShell and Task Scheduler:</b> already on every Windows PC. They handle auto-start, supervision and backups without installing anything.</li>
+      <li><b>unittest + Playwright:</b> integration tests on temporary databases, plus real-browser checks against a separate test server, never the office data.</li>
+    </ul>
+
+    <h2>Stack</h2>
+    <div class="stack"><span>Python 3.11+</span><span>Flask 3.1</span><span>Waitress</span><span>SQLite (WAL)</span><span>Vanilla JavaScript</span><span>HTML · CSS</span><span>PowerShell</span><span>Windows Task Scheduler</span><span>unittest</span><span>Playwright</span></div>
+
+    <p class="note" style="margin-top:28px">The source code belongs to my employer and stays private. The demo uses made-up people, requests and devices, and a neutral theme. I'm happy to walk through the code in an interview.</p>
+  </div>
+</main>
+
+<footer><div class="wrap"><a href="../index.html">← All projects</a></div></footer>
+</body>
+</html>

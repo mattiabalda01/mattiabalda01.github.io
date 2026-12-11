@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo - AI Event Photo Booth</title>
+<meta name="description" content="Interactive demo with made-up guests and drawn portraits: the operator station and the guests' wall of an offline-first AI portrait booth.">
+<style>
+  /* Demo ricostruita da zero: stessa struttura dell'app vera, palette neutra. */
+  :root {
+    --ink: #161a33; --night: #1b1f3b; --night-2: #262b52; --white: #fff; --muted: #5d6478; --line: #e1e3ec; --surface: #f4f5f9;
+    --coral: #ff6b5b; --amber: #f6b93b; --mint: #2fbf9b; --sky: #4d8fe0; --lilac: #9b7be0; --focus: #4d8fe0;
+    --radius: 8px; --control: 52px; --motion: 180ms;
+    font-family: "Segoe UI", Arial, system-ui, sans-serif; color: var(--ink); font-synthesis: none;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-size: 17px; line-height: 1.5; background: var(--night); }
+  button, input { font: inherit; }
+  button { cursor: pointer; border: 0; }
+  button:disabled { cursor: not-allowed; opacity: .45; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+  h1, h2, h3, p { margin-top: 0; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+  /* Barra della demo */
+  .demo-bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 8px 18px; background: #0f1226; color: #c9cde3; font-size: 13px; }
+  .demo-bar a { color: #fff; text-decoration: none; font-weight: 600; }
+  .demo-bar .grow { flex: 1; }
+  .demo-bar button { background: transparent; color: #fff; border: 1px solid #ffffff40; border-radius: 6px; padding: 5px 10px; font-size: 13px; }
+  .demo-bar button[aria-pressed="true"] { background: var(--coral); border-color: var(--coral); }
+
+  .stage { display: grid; grid-template-columns: minmax(460px, 46%) 1fr; min-height: calc(100vh - 38px); }
+  @media (max-width: 1100px) { .stage { grid-template-columns: 1fr; } .wall { min-height: 680px; } }
+
+  /* ===== Postazione operatore ===== */
+  .op { background: var(--white); display: flex; flex-direction: column; min-width: 0; position: relative; }
+  .topbar { min-height: 72px; padding: 12px 28px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .brand { font-weight: 750; color: var(--night); font-size: 18px; letter-spacing: -.01em; }
+  .brand small { display: block; font-weight: 500; color: var(--muted); font-size: 13px; letter-spacing: 0; }
+  .topbar nav { display: flex; gap: 4px; }
+  .tbtn { background: transparent; color: var(--night); border-radius: 4px; min-height: 44px; padding: 8px 10px; font-size: 15px; font-weight: 600; display: inline-flex; align-items: center; gap: 7px; }
+  .tbtn:hover { background: var(--surface); }
+  .tbtn svg { width: 18px; height: 18px; }
+  .count { color: #fff; background: var(--night); padding: 0 7px; font-size: 12px; border-radius: 4px; }
+  .monitor { display: flex; align-items: center; gap: 10px; padding: 10px 28px; background: var(--surface); font-size: 14px; color: var(--night); border-bottom: 1px solid var(--line); }
+  .monitor svg { width: 19px; height: 19px; color: var(--mint); flex: none; }
+  .monitor.warn { background: #fff4e5; color: #7a4a00; }
+  .monitor.warn svg { color: #d98500; }
+  .monitor b { font-weight: 600; }
+  .main { padding: 36px clamp(22px, 3.2vw, 56px) 48px; flex: 1; overflow: auto; }
+  .stepline { display: flex; justify-content: space-between; font-size: 14px; color: var(--muted); margin-bottom: 12px; }
+  .title { color: var(--night); font-size: clamp(30px, 2.8vw, 42px); line-height: 1.15; letter-spacing: -.03em; font-weight: 700; margin-bottom: 14px; animation: enter .35s ease-out both; }
+  .intro { color: var(--muted); font-size: 17px; margin-bottom: 22px; }
+  @keyframes enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  .choice { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+  .btn { background: var(--night); color: #fff; border: 1px solid var(--night); border-radius: var(--radius); padding: 12px 22px; min-height: var(--control); display: inline-flex; align-items: center; justify-content: center; gap: 10px; font-size: 16px; font-weight: 600; transition: background var(--motion); }
+  .btn:hover:not(:disabled) { background: var(--night-2); }
+  .btn.sec { background: #fff; color: var(--night); border-color: #9aa0b4; }
+  .btn.sec:hover:not(:disabled) { background: var(--surface); border-color: var(--night); }
+  .btn svg { width: 19px; height: 19px; }
+  .field { display: flex; flex-direction: column; gap: 8px; font-size: 15px; font-weight: 600; }
+  .field input { border: 1px solid #9aa0b4; border-radius: var(--radius); min-height: var(--control); padding: 12px 16px; color: var(--ink); background: #fff; }
+  .field input[readonly] { background: var(--surface); border-color: var(--line); }
+  .field small { color: var(--muted); font-weight: 400; font-size: 13px; }
+  .search { display: flex; align-items: center; gap: 14px; min-height: 66px; border: 2px solid var(--night); border-radius: var(--radius); padding: 10px 16px; }
+  .search:focus-within { outline: 3px solid var(--focus); outline-offset: 3px; }
+  .search svg { width: 24px; height: 24px; color: var(--night); flex: none; }
+  .search input { border: 0; outline: 0; font-size: 21px; width: 100%; min-width: 0; color: var(--ink); background: transparent; padding: 0; }
+  .feedback { min-height: 26px; font-size: 14px; color: var(--muted); margin: 8px 0 4px; }
+  .person { display: flex; width: 100%; align-items: center; gap: 16px; background: #fff; text-align: left; border-bottom: 1px solid var(--line); padding: 18px 8px; color: var(--ink); min-height: 96px; animation: enter .3s ease-out both; }
+  .person:hover:not(:disabled) { background: var(--surface); }
+  .initials { background: var(--surface); color: var(--night); width: 48px; height: 52px; display: grid; place-items: center; flex: none; font-weight: 700; border-radius: 4px; }
+  .person .who { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+  .person strong { font-size: 19px; }
+  .person small { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+  .person .act { color: var(--night); font-weight: 600; font-size: 15px; }
+  .hint { padding: 20px 0; margin-top: 26px; border-top: 1px solid var(--line); font-size: 15px; }
+  .hint p { margin: 6px 0; color: var(--muted); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .wide { grid-column: 1 / -1; }
+  .actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 26px; flex-wrap: wrap; }
+  .notice { padding: 14px 18px; border-left: 3px solid var(--sky); background: var(--surface); font-size: 15px; margin-bottom: 18px; }
+  .privacy { border: 1px solid var(--line); border-radius: var(--radius); padding: 20px 22px; max-height: 230px; overflow-y: auto; font-size: 15px; color: #3a4050; }
+  .privacy h4 { margin: 14px 0 4px; color: var(--night); font-size: 15px; }
+  .privacy h4:first-child { margin-top: 0; }
+  .privacy p { margin: 0 0 8px; }
+  .check { display: flex; gap: 12px; align-items: flex-start; padding: 14px 0; font-size: 15px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .check input { width: 22px; height: 22px; margin-top: 2px; accent-color: var(--night); flex: none; }
+  .check strong { display: block; }
+  .check small { display: block; color: var(--muted); }
+  .group-box { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 18px; margin-bottom: 18px; }
+  .group-box ol { margin: 8px 0 12px; padding-left: 20px; }
+  .group-box li { padding: 4px 0; }
+  .group-box li small { color: var(--muted); margin-left: 6px; }
+  .photo-empty { display: flex; flex-direction: column; align-items: center; text-align: center; background: var(--surface); border: 1px solid var(--line); padding: 42px 24px; border-radius: var(--radius); }
+  .photo-empty svg.big { width: 46px; height: 46px; color: var(--night); margin-bottom: 18px; }
+  .photo-empty h3 { font-size: 24px; margin-bottom: 8px; color: var(--night); }
+  .photo-empty p { color: var(--muted); }
+  .photo-empty small { color: var(--muted); font-size: 13px; margin-top: 14px; }
+  .review { display: grid; grid-template-columns: 220px 1fr; gap: 22px; align-items: start; }
+  .review .shot { border-radius: 6px; overflow: hidden; background: #2a2f55; aspect-ratio: 4/5; }
+  .review .shot.group { aspect-ratio: 3/2; }
+  .label { font-size: 13px; color: var(--muted); }
+  .ok { display: flex; gap: 8px; align-items: center; color: #12704f; font-weight: 600; margin: 10px 0; }
+  .ok svg { width: 20px; height: 20px; }
+  .saved { display: flex; gap: 14px; padding: 20px; margin-bottom: 18px; border-left: 4px solid #12704f; background: #e9f7f1; color: #12704f; animation: enter .35s ease-out both; }
+  .saved svg { width: 30px; height: 30px; flex: none; }
+  .saved h3 { font-size: 26px; margin: 0 0 6px; }
+  .saved p { margin: 0; font-size: 15px; }
+  .last-save { display: flex; gap: 8px; align-items: center; color: #12704f; font-size: 15px; margin-bottom: 16px; }
+  .last-save svg { width: 18px; height: 18px; }
+
+  /* Camera a tutto schermo nella postazione */
+  .camera { position: absolute; inset: 0; z-index: 20; background: #0d0f1f; display: flex; flex-direction: column; }
+  .camera-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; color: #fff; font-size: 14px; }
+  .camera-head .rec { display: inline-flex; gap: 8px; align-items: center; }
+  .camera-head .rec::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--coral); animation: blink 1.2s infinite; }
+  @keyframes blink { 50% { opacity: .2; } }
+  .feed { position: relative; flex: 1; margin: 0 20px; border-radius: 10px; overflow: hidden; }
+  .camera-foot { display: flex; justify-content: center; gap: 12px; padding: 18px; }
+  .camera-foot .btn.sec { background: transparent; color: #fff; border-color: #ffffff60; }
+  .chip { position: absolute; top: 12px; right: 12px; background: #1b1f3bcc; color: #fff; font-size: 12px; padding: 5px 10px; border-radius: 20px; }
+  .countdown { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 140px; font-weight: 800; background: rgb(27 31 59 / .28); text-shadow: 0 6px 30px #0006; }
+  .countdown span { animation: pop .9s ease-out both; }
+  @keyframes pop { from { transform: scale(1.6); opacity: 0; } 30% { opacity: 1; } to { transform: scale(1); } }
+  .flash { position: absolute; inset: 0; background: #fff; animation: flash .6s ease-out both; pointer-events: none; }
+  @keyframes flash { from { opacity: .95; } to { opacity: 0; } }
+
+  /* Finestre: coda, altro, popup di controllo */
+  .backdrop { position: absolute; inset: 0; z-index: 30; background: #161a33aa; display: grid; place-items: start center; padding: 40px 20px; overflow: auto; }
+  .modal { background: #fff; border-radius: 10px; width: min(760px, 100%); padding: 26px; box-shadow: 0 20px 60px #0005; animation: enter .25s ease-out both; }
+  .modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+  .modal-head h2 { color: var(--night); font-size: 26px; margin: 0; letter-spacing: -.02em; }
+  .icon-btn { background: transparent; color: var(--night); width: 44px; height: 44px; border-radius: 6px; display: grid; place-items: center; }
+  .icon-btn:hover { background: var(--surface); }
+  .icon-btn svg { width: 22px; height: 22px; }
+  .qsum { display: grid; grid-template-columns: repeat(5, 1fr); margin: 6px 0 16px; }
+  .qsum div { border: 1px solid var(--line); padding: 10px 12px; min-height: 78px; color: var(--night); display: flex; flex-direction: column; justify-content: center; }
+  .qsum div + div { border-left-width: 0; }
+  .qsum strong { font-size: 27px; }
+  .qsum span { font-size: 12px; color: var(--muted); }
+  .qsum .alert { background: #fff1ee; color: #b0322a; }
+  .job { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; padding: 12px 2px; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .job small { color: var(--muted); display: block; }
+  .tag { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+  .t-wait { color: #b56a00; } .t-gen { color: var(--sky); } .t-appr { color: var(--lilac); } .t-done { color: #12704f; } .t-block { color: #b0322a; }
+  .checks div { display: flex; justify-content: space-between; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .review-pop { position: absolute; z-index: 25; right: 18px; bottom: 18px; width: 330px; background: #fff; border: 2px solid var(--night); border-radius: 8px; box-shadow: 0 10px 34px #1b1f3b44; padding: 14px; animation: enter .3s ease-out both; }
+  .review-pop h3 { font-size: 21px; margin: 2px 0 10px; color: var(--night); }
+  .review-pop .portrait { border-radius: 4px; overflow: hidden; }
+  .review-pop .portrait svg { height: 190px !important; }
+  .review-pop .row { display: flex; gap: 8px; margin-top: 10px; }
+  .review-pop .row .btn { font-size: 13px; min-height: 42px; padding: 8px 12px; flex: 1; }
+  .review-pop .foot { display: flex; justify-content: space-between; margin-top: 6px; }
+  .review-pop .foot .tbtn { font-size: 13px; min-height: 36px; }
+
+  /* ===== Wall per gli ospiti ===== */
+  .wall { background: var(--night); color: #fff; position: relative; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+  .wall-head { display: flex; justify-content: space-between; align-items: center; padding: 26px 4vw; position: relative; z-index: 3; font-size: 14px; }
+  .wall-logo { display: flex; align-items: center; gap: 12px; font-weight: 750; font-size: 18px; letter-spacing: .02em; }
+  .wall-logo i { width: 34px; height: 34px; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+  .wall-logo i b { border-radius: 2px; }
+  .wall-head span { text-align: right; color: #c7cbe6; }
+  .mosaic { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(14, 1fr); grid-auto-rows: 1fr; gap: 5px; padding: 5px; }
+  .mosaic b { border-radius: 3px; animation: tile 7s ease-in-out infinite; transform-origin: center; }
+  .mosaic b.c { border-radius: 50%; }
+  .mosaic b.q { border-radius: 100% 0 0 0; }
+  .mosaic b.q2 { border-radius: 0 0 100% 0; }
+  .mosaic b.h { border-radius: 100px 100px 3px 3px; }
+  @keyframes tile { 0%, 100% { transform: scale(1); } 45% { transform: scale(.86) rotate(-4deg); filter: brightness(1.18); } 60% { transform: scale(1.03); } }
+  .mosaic.dim { opacity: .12; }
+  .wall::before { content: ""; position: absolute; inset: 0 0 auto; height: 150px; z-index: 2; background: linear-gradient(var(--night) 15%, transparent); pointer-events: none; }
+  .dock { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; padding: 110px 4vw 30px; background: linear-gradient(transparent, #1b1f3bf0 38%, var(--night)); display: flex; flex-direction: column; align-items: flex-start; gap: 22px; }
+  .eyebrow { color: #c7cbe6; text-transform: uppercase; letter-spacing: .16em; font-size: 12px; display: block; margin-bottom: 10px; }
+  .dock h1 { font-size: clamp(28px, 3vw, 52px); line-height: 1.08; letter-spacing: -.03em; margin: 0 0 10px; font-weight: 750; }
+  .dock p { margin: 0; font-size: clamp(15px, 1.25vw, 20px); color: #e3e5f3; }
+  .dock .intro-w { max-width: 640px; }
+  .journey { display: flex; gap: 22px; flex: none; list-style: none; padding: 0; margin: 0; }
+  .journey li { width: 150px; font-size: 12px; color: #c7cbe6; }
+  .journey li strong { display: block; color: #fff; font-size: 14px; margin: 6px 0 3px; }
+  .journey svg { width: 22px; height: 22px; color: var(--amber); }
+  .wall-content { position: relative; z-index: 2; padding: 2vh 4vw 4vh; flex: 1; display: flex; flex-direction: column; animation: enter .45s ease-out both; }
+  .wall-content h1 { font-size: clamp(34px, 3.6vw, 62px); line-height: 1.08; letter-spacing: -.03em; margin-bottom: 14px; font-weight: 750; }
+  .wall-content > p { font-size: clamp(17px, 1.5vw, 22px); color: #e3e5f3; }
+  .datacard { display: grid; grid-template-columns: 1fr 1fr; gap: 0 36px; padding: 10px 30px; background: #fff; color: var(--night); border-radius: 8px; margin: 18px 0 14px; max-width: 760px; }
+  .datacard div { padding: 14px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+  .datacard div:nth-last-child(-n+1) { border-bottom: 0; }
+  .datacard .em { grid-column: 1 / -1; }
+  .datacard dt { color: var(--muted); font-size: 14px; }
+  .datacard dd { margin: 2px 0 0; font-size: clamp(20px, 2vw, 30px); font-weight: 600; overflow-wrap: anywhere; }
+  .wall-privacy { background: #fff; color: #3a4050; border-radius: 8px; padding: 22px 26px; max-height: 42vh; overflow: hidden; font-size: 18px; max-width: 900px; }
+  .wall-privacy h4 { margin: 14px 0 4px; color: var(--night); }
+  .wall-privacy h4:first-child { margin-top: 0; }
+  .wall-privacy p { margin: 0 0 8px; }
+  .members { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+  .members span { border: 1px solid #ffffff55; border-radius: 999px; padding: 6px 12px; font-size: 14px; }
+  .members span.yes { background: var(--mint); border-color: var(--mint); color: var(--night); font-weight: 600; }
+  .wall-photo { position: relative; flex: 1; min-height: 280px; max-height: 58vh; border-radius: 12px; overflow: hidden; margin-top: 10px; }
+  .thanks-icon { width: 70px; height: 70px; border: 2px solid #ffffffaa; border-radius: 50%; display: grid; place-items: center; flex: none; animation: success 1s .3s cubic-bezier(.2,.8,.2,1) both; }
+  .thanks-icon svg { width: 34px; height: 34px; }
+  @keyframes success { 0% { transform: scale(.4); opacity: 0; } 65% { transform: scale(1.15); } 100% { transform: scale(1); opacity: 1; } }
+  .wall .flash { position: absolute; z-index: 5; }
+
+  /* Feed della camera simulata */
+  .feed-art { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 30%, #4a4f80 0%, #262b52 55%, #161a33 100%); }
+  .feed-art svg { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); height: 92%; animation: breathe 4s ease-in-out infinite; }
+  @keyframes breathe { 50% { transform: translateX(-50%) translateY(-1.5%); } }
+  .guide { position: absolute; left: 50%; top: 23%; height: 42%; aspect-ratio: 3/4; transform: translateX(-50%); border: 3px dashed #ffffff80; border-radius: 50% 50% 46% 46%; }
+  @media (max-width: 640px) { .grid2, .review { grid-template-columns: 1fr; } .qsum { grid-template-columns: repeat(2, 1fr); } .qsum div + div { border-left-width: 1px; } .dock { flex-direction: column; align-items: flex-start; } .dock .intro-w { max-width: 100%; } .journey { flex-wrap: wrap; } }
+</style>
+</head>
+<body>
+<div class="demo-bar">
+  <a href="../../projects/ai-photo-booth.html">← Case study</a>
+  <span class="grow">Interactive demo · made-up guests, drawn portraits, neutral colours instead of the event's branding · the real app is in Italian</span>
+  <button id="net-toggle" aria-pressed="false">Simulate network loss</button>
+  <button id="restart">Restart demo</button>
+</div>
+
+<div class="stage">
+  <!-- POSTAZIONE OPERATORE -->
+  <section class="op" aria-label="Operator station">
+    <header class="topbar">
+      <span class="brand">Assembly 2026 <small>Photo booth · operator</small></span>
+      <nav aria-label="Station tools">
+        <button class="tbtn" id="open-queue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Queue <span class="count" id="q-count" hidden>0</span></button>
+        <button class="tbtn" id="open-more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>More</button>
+      </nav>
+    </header>
+    <div class="monitor" id="monitor" role="status"></div>
+    <main class="main" id="op-main"></main>
+    <div id="op-layer"></div>
+  </section>
+
+  <!-- WALL PER GLI OSPITI -->
+  <section class="wall" id="wall" aria-label="Guests' wall (second screen)">
+    <div class="mosaic" id="mosaic" aria-hidden="true"></div>
+    <header class="wall-head">
+      <span class="wall-logo"><i aria-hidden="true"><b style="background:var(--coral)"></b><b style="background:var(--amber)"></b><b style="background:var(--sky)"></b><b style="background:var(--mint)"></b></i>Assembly 2026</span>
+      <span>National assembly<br>Second screen · /wall</span>
+    </header>
+    <div id="wall-body" style="flex:1;display:flex;flex-direction:column;position:relative"></div>
+  </section>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const ICON = {
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>',
+  camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg>',
+  user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
+  mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>',
+  shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+  ok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg>',
+  warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg>',
+  upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>'
+};
+const PALETTE = ['var(--coral)', 'var(--amber)', 'var(--mint)', 'var(--sky)', 'var(--lilac)', '#ffffff', 'var(--night-2)'];
+
+// Mosaico animato del wall, generato: nessuna immagine dell'evento vero
+(function mosaic() {
+  const m = $('#mosaic'); let html = '';
+  const tones = ['var(--night-2)', '#2e3463', 'var(--night-2)', '#232849'];
+  const bright = ['var(--coral)', 'var(--amber)', 'var(--mint)', 'var(--sky)', 'var(--lilac)', '#f3f1ea'];
+  const shapes = ['', 'c', 'q', 'q2', 'h', ''];
+  let r = 7; const rnd = () => (r = (r * 9301 + 49297) % 233280) / 233280;
+  for (let i = 0; i < 14 * 10; i++) {
+    const lit = rnd() < .42;
+    const c = lit ? bright[Math.floor(rnd() * bright.length)] : tones[Math.floor(rnd() * tones.length)];
+    const shape = lit ? shapes[Math.floor(rnd() * shapes.length)] : '';
+    const span = rnd() < .06 ? 'grid-column: span 2; grid-row: span 2;' : '';
+    html += `<b class="${shape}" style="background:${c};${span}animation-delay:${(rnd() * 7).toFixed(1)}s"></b>`;
+  }
+  m.innerHTML = html;
+})();
+
+// Ritratto illustrato (nessun volto vero). tone cambia la scena, group disegna più figure.
+function portrait(seed = 0, group = 1) {
+  const bg = [['#ffcf6b', '#ff8a5b'], ['#8fd3ff', '#4d8fe0'], ['#a8f0d4', '#2fbf9b']][seed % 3];
+  const skin = ['#f1d2b5', '#d8a77f', '#a8714f', '#f3dccb', '#8a5a3c'];
+  const hair = ['#3b2414', '#1d1a1a', '#7a4a22', '#c48a3c', '#2b2b2b'];
+  const shirt = ['#1b1f3b', '#ff6b5b', '#2fbf9b', '#9b7be0', '#4d8fe0'];
+  const W = group > 1 ? 600 : 400, H = 500;
+  let figs = '';
+  const n = Math.max(1, group);
+  for (let k = 0; k < n; k++) {
+    const cx = n === 1 ? 200 : 90 + k * (420 / Math.max(1, n - 1));
+    const s = n === 1 ? 1 : .78;
+    const cy = n === 1 ? 225 : 250;
+    const i = (k + seed) % 5;
+    figs += `<g transform="translate(${cx} ${cy}) scale(${s})">
+      <path d="M-120 280 q10 -150 120 -160 q110 10 120 160z" fill="${shirt[i]}"/>
+      <rect x="-22" y="40" width="44" height="50" fill="${skin[i]}"/>
+      <ellipse cx="0" cy="-5" rx="62" ry="72" fill="${skin[i]}"/>
+      <path d="M-64 -10 q4 -86 64 -86 q62 0 66 86 q-26 -44 -66 -42 q-40 0 -64 42z" fill="${hair[i]}"/>
+      <circle cx="-22" cy="0" r="5" fill="#1b1f3b"/><circle cx="22" cy="0" r="5" fill="#1b1f3b"/>
+      <path d="M-18 30 q18 14 36 0" stroke="#1b1f3b" stroke-width="4" fill="none" stroke-linecap="round"/>
+    </g>`;
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" style="display:block;width:100%;height:100%" role="img" aria-label="Illustrated placeholder portrait">
+    <defs><linearGradient id="g${seed}${group}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${bg[0]}"/><stop offset="1" stop-color="${bg[1]}"/></linearGradient></defs>
+    <rect width="${W}" height="${H}" fill="url(#g${seed}${group})"/>
+    <rect x="${W - 120}" y="40" width="90" height="90" rx="6" fill="#ffffff55" transform="rotate(12 ${W - 75} 85)"/>
+    <rect x="22" y="70" width="70" height="70" rx="6" fill="#1b1f3b22" transform="rotate(-10 57 105)"/>
+    <circle cx="${W - 60}" cy="${H - 170}" r="46" fill="#ffffff40"/>
+    <path d="M${W - 200} ${H} l40 -190 l24 0 l40 190z" fill="#1b1f3b26"/>
+    ${figs}
+  </svg>`;
+}
+function framed(seed, group) {
+  return `<div style="background:#fff;padding:8px 8px 0;border-radius:4px">${portrait(seed, group)}<div style="display:flex;align-items:center;justify-content:space-between;background:var(--night);color:#fff;padding:9px 10px;margin:0 -8px;font-size:11px;font-weight:700;letter-spacing:.06em"><span>ASSEMBLY 2026</span><span style="display:flex;gap:3px">${PALETTE.slice(0, 5).map(c => `<i style="width:10px;height:10px;background:${c};display:block;border-radius:2px"></i>`).join('')}</span></div></div>`;
+}
+const feedArt = (group) => `<div class="feed-art">${group ? `<svg viewBox="0 0 600 400" style="height:80%">${[0, 1, 2].map(k => `<g transform="translate(${150 + k * 150} 210) scale(.75)"><path d="M-120 280 q10 -150 120 -160 q110 10 120 160z" fill="#0d0f1f"/><ellipse cx="0" cy="-5" rx="62" ry="72" fill="#0d0f1f"/></g>`).join('')}</svg>` : `<svg viewBox="0 0 400 420"><path d="M60 420 q10 -150 140 -160 q130 10 140 160z" fill="#0d0f1f"/><ellipse cx="200" cy="170" rx="72" ry="86" fill="#0d0f1f"/></svg>`}</div>`;
+
+// Dati inventati
+const GUESTS = [
+  { id: 'g1', nome: 'Giulia', cognome: 'Demo', email: 'giulia.demo@example.com' },
+  { id: 'g2', nome: 'Giulio', cognome: 'Esempio', email: 'giulio.esempio@example.com' },
+  { id: 'g3', nome: 'Marco', cognome: 'Prova', email: 'marco.prova@example.com' },
+  { id: 'g4', nome: 'Sara', cognome: 'Fittizia', email: 'sara.fittizia@example.com' },
+  { id: 'g5', nome: 'Luca', cognome: 'Inventato', email: 'luca.inventato@example.com' },
+  { id: 'g6', nome: 'Anna', cognome: 'Campione', email: 'anna.campione@example.com' }
+];
+const TITLES = { search: 'Find the guest', details: 'Confirm the details', consent: 'Notice and consent', photo: 'One photo, one memory', accepted: 'Photo saved' };
+const PRIVACY = `<h4>What we collect</h4><p>Name, surname and the email you confirm. Nothing else: no sector, no phone, no social profile.</p>
+<h4>Why</h4><p>Only to create your portrait with an AI image-editing service and email it to you. No newsletter, no marketing, no social posting.</p>
+<h4>For how long</h4><p>Your original photo is deleted 48 hours after the shot. The guest list is deleted two days after the event.</p>
+<h4>Your choice</h4><p>Saying no changes nothing for you at the event. You can ask for deletion at any time.</p>
+<h4>Who processes it</h4><p>The organiser, on this PC. The AI service receives only the photo, to create the portrait; the email service only your address.</p>`;
+
+let S, jobs, online, popupDismissed, jobSeq, timers = [];
+function init() {
+  timers.forEach(clearTimeout); timers = [];
+  S = { phase: 'search', query: '', person: null, groupMode: false, group: [], consent: false, consents: [], photo: false, camera: false, countdown: null, lastSaved: null, error: '', modal: null };
+  jobs = [
+    { id: 1, who: 'Luca Inventato', email: 'luca.inventato@example.com', n: 1, state: 'done', seed: 1, t: '10:41' },
+    { id: 2, who: 'Group of 3', email: '3 recipients', n: 3, state: 'done', seed: 2, t: '10:44' }
+  ];
+  jobSeq = 3; online = true; popupDismissed = false;
+  $('#net-toggle').setAttribute('aria-pressed', 'false'); $('#net-toggle').textContent = 'Simulate network loss';
+  render();
+}
+const set = patch => { Object.assign(S, patch); render(); };
+const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+
+// ---------- Postazione ----------
+function renderOp() {
+  const p = S.phase, g = S.groupMode;
+  const step = p === 'accepted' ? 'Capture complete' : `Step ${['search', 'details', 'consent', 'photo'].indexOf(p) + 1} of 4`;
+  const title = g && p === 'search' ? 'Build the group' : g && p === 'photo' ? 'One photo, together' : TITLES[p];
+  let h = `<div class="stepline"><span>${step}</span><span>${jobs.length} captures</span></div><h2 class="title" tabindex="-1">${title}</h2>`;
+  if (S.error) h += `<p class="notice" style="border-color:var(--coral)" role="alert">${esc(S.error)}</p>`;
+
+  if (p === 'search') {
+    if (S.lastSaved) h += `<p class="last-save">${ICON.check}<span>Last photo saved on the PC at ${S.lastSaved}.</span></p>`;
+    h += `<div class="choice" role="group" aria-label="Photo type">
+      <button class="btn ${g ? 'sec' : ''}" data-mode="single" aria-pressed="${!g}">${ICON.user}One person</button>
+      <button class="btn ${g ? '' : 'sec'}" data-mode="group" aria-pressed="${g}">${ICON.users}Group photo</button></div>
+      <p class="intro">${g ? 'Find and add 2 to 5 people. One photo together, one email each.' : 'Search the guest list, or add a new person.'}</p>`;
+    if (g) h += `<div class="group-box"><div style="display:flex;justify-content:space-between"><strong>The group · ${S.group.length} of 5</strong><span class="label">At least 2 people</span></div>
+      ${S.group.length ? `<ol>${S.group.map(m => `<li>${esc(m.nome)} ${esc(m.cognome)}<small>${esc(m.email)}</small></li>`).join('')}</ol>` : '<p class="label" style="margin:8px 0 12px">Add the first person.</p>'}
+      <button class="btn" id="confirm-group" ${S.group.length < 2 ? 'disabled' : ''}>Confirm the group</button></div>`;
+    const res = S.query.trim() ? GUESTS.filter(x => (x.nome + ' ' + x.cognome).toLowerCase().includes(S.query.trim().toLowerCase())) : [];
+    h += `<label class="field">Name and surname<span class="search">${ICON.search}<input type="search" id="q" value="${esc(S.query)}" placeholder="e.g. Giulia" autocomplete="off"></span></label>
+      <div class="feedback" aria-live="polite">${S.query.trim() ? `${res.length} ${res.length === 1 ? 'person found' : 'people found'}` : ''}</div>
+      <div id="results">${res.map(x => { const inG = S.group.some(m => m.id === x.id); return `<button class="person" data-id="${x.id}" ${inG || S.group.length >= 5 ? 'disabled' : ''}><span class="initials">${x.nome[0]}${x.cognome[0]}</span><span class="who"><strong>${esc(x.nome)} ${esc(x.cognome)}</strong><small>${esc(x.email)}</small></span><span class="act">${inG ? 'Already in the group' : 'Select'}</span></button>`; }).join('')}</div>
+      <div class="hint"><strong>Try it</strong><p>Type “Gi” and pick a guest. Every name and address here is made up.</p></div>`;
+  }
+
+  if (p === 'details') {
+    const x = S.person;
+    h += `<p class="intro">Check the recipient with the guest. The same data is on the wall for them to confirm.</p>
+      <div class="grid2"><label class="field">Name<input value="${esc(x.nome)}" readonly></label><label class="field">Surname<input value="${esc(x.cognome)}" readonly></label>
+      <label class="field wide">Delivery email<input type="email" id="email" value="${esc(x.email)}"><small>The portrait goes only to this address.</small></label></div>
+      <div class="actions"><button class="tbtn" id="change">${ICON.back}Change person</button><button class="btn" id="confirm">${g ? 'Add to the group' : 'Confirm details'}</button></div>`;
+  }
+
+  if (p === 'consent') {
+    h += `<p class="intro">${g ? `Show the notice to the ${S.group.length} people and record each person's choice separately.` : 'Show the notice to the guest and record their choice.'}</p>
+      <p class="notice">Only the souvenir of the event: AI processing and one automatic email to the confirmed address. Photos are kept 48 hours.</p>
+      <div class="privacy" id="privacy" tabindex="0" aria-label="Full notice">${PRIVACY}</div>
+      <small class="label">Scrolling the notice also scrolls the wall.</small>
+      <div style="margin-top:8px">${g ? S.group.map((m, i) => `<label class="check"><input type="checkbox" data-c="${i}" ${S.consents[i] ? 'checked' : ''}><span><strong>${esc(m.nome)} ${esc(m.cognome)}</strong><small>${esc(m.email)}</small>I have read the notice and agree to my image being used to create the group portrait with AI, and to its delivery by separate emails to each member.</span></label>`).join('')
+        : `<label class="check"><input type="checkbox" id="consent" ${S.consent ? 'checked' : ''}><span>I have read the notice and agree to my photo being used to create the souvenir with AI, and to receiving it at the confirmed email.</span></label>`}</div>
+      <div class="actions"><button class="tbtn" id="decline">${g ? 'Edit the group' : 'I do not agree'}</button><button class="btn" id="accept" ${allConsent() ? '' : 'disabled'}>Accept and continue</button></div>`;
+  }
+
+  if (p === 'photo') {
+    if (S.photo) h += `<div class="review"><div class="shot ${g ? 'group' : ''}">${feedArt(g)}</div><div><span class="label">Quality assistant · never blocks the shot</span><h3 style="font-size:24px;color:var(--night);margin:4px 0">Is this one good?</h3>
+        <p class="ok">${ICON.check}Light and sharpness look right.</p><p>${g ? 'All faces visible in the same frame.' : 'Face clearly visible, one person in the frame.'}</p>
+        <p class="label">Confirming saves the photo on this PC first. The portrait arrives by email later.</p></div></div>
+        <div class="actions"><button class="tbtn" id="back-consent">${ICON.back}Back</button><span style="display:flex;gap:10px"><button class="btn sec" id="retake">Retake</button><button class="btn" id="use">Use this photo</button></span></div>`;
+    else h += `<p class="intro">${g ? 'One photo with all the people. Stand close, faces uncovered, light from the front.' : 'Camera at eye level, light from the front. Head and shoulders in view.'}</p>
+      <div class="photo-empty"><svg class="big" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/></svg>
+      <h3>It's time for the photo</h3><p>${g ? 'Shoot together with the webcam.' : 'Shoot with the webcam or use an image from the computer.'}</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button class="btn" id="open-cam">${ICON.camera}Open webcam</button><button class="btn sec" id="file">${ICON.upload}Upload a file</button></div>
+      <small>JPG, PNG or WEBP · up to 15 MB · short side at least 480 px</small></div>
+      <div class="actions"><button class="tbtn" id="back-consent">${ICON.back}Back</button></div>`;
+  }
+
+  if (p === 'accepted') {
+    h += `<div class="saved" role="status">${ICON.check}<div><h3>Photo saved on the PC</h3><p>Save confirmed at ${S.lastSaved}. You can move on to the next guest.</p></div></div>
+      <p>${online ? 'AI generation is queued; the email waits for your approval.' : 'No network right now: generation and email will restart by themselves when it comes back.'}</p>
+      <div class="notice"><strong>Delivery by email</strong><p style="margin:6px 0 0">${S.groupMode ? `The portrait will be sent separately to the ${S.group.length} people in the group.` : `The portrait will be sent to ${esc(S.person.email)} once it is ready and approved.`}</p></div>
+      <button class="btn" id="next">Next guest</button><p class="label" style="margin-top:10px">Back to search automatically after 12 seconds.</p>`;
+  }
+  $('#op-main').innerHTML = h;
+  bindOp();
+}
+const allConsent = () => S.groupMode ? S.group.length >= 2 && S.group.every((_, i) => S.consents[i]) : S.consent;
+
+function bindOp() {
+  const on = (sel, ev, fn) => { const el = $(sel); if (el) el.addEventListener(ev, fn); };
+  document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => set({ groupMode: b.dataset.mode === 'group', group: [], consents: [], query: '' }));
+  on('#q', 'input', e => { S.query = e.target.value; renderOp(); renderWall(); const q = $('#q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); });
+  document.querySelectorAll('.person').forEach(b => b.onclick = () => set({ person: { ...GUESTS.find(x => x.id === b.dataset.id) }, phase: 'details', error: '' }));
+  on('#confirm-group', 'click', () => set({ phase: 'consent', consents: S.group.map(() => false) }));
+  on('#change', 'click', () => set({ phase: 'search', person: null }));
+  on('#email', 'input', e => { S.person.email = e.target.value; renderWall(); });
+  on('#confirm', 'click', () => {
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(S.person.email)) return set({ error: 'Check the email address: the portrait can only go to a valid address.' });
+    if (S.groupMode) return set({ group: [...S.group, S.person], person: null, phase: 'search', query: '', error: '' });
+    set({ phase: 'consent', consent: false, error: '' });
+  });
+  on('#privacy', 'scroll', e => { const el = e.target; const w = $('.wall-privacy'); if (w) w.scrollTop = (el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight)) * (w.scrollHeight - w.clientHeight); });
+  on('#consent', 'change', e => set({ consent: e.target.checked }));
+  document.querySelectorAll('[data-c]').forEach(c => c.onchange = () => { S.consents[+c.dataset.c] = c.checked; render(); });
+  on('#decline', 'click', () => S.groupMode ? set({ phase: 'search', consents: [] }) : init());
+  on('#accept', 'click', () => set({ phase: 'photo', photo: false }));
+  on('#back-consent', 'click', () => set({ phase: 'consent', photo: false }));
+  on('#open-cam', 'click', openCamera);
+  on('#file', 'click', () => set({ photo: true }));
+  on('#retake', 'click', () => set({ photo: false }));
+  on('#use', 'click', acquire);
+  on('#next', 'click', resetGuest);
+}
+
+function openCamera() {
+  S.camera = true; renderWall();
+  const layer = $('#op-layer');
+  layer.innerHTML = `<div class="camera" role="dialog" aria-label="Webcam"><div class="camera-head"><span class="rec">USB webcam · 1920×1080</span><button class="icon-btn" id="cam-x" style="color:#fff" aria-label="Close webcam">${ICON.x}</button></div>
+    <div class="feed" id="feed">${feedArt(S.groupMode)}${S.groupMode ? '' : '<div class="guide"></div>'}<span class="chip">light +25%</span></div>
+    <div class="camera-foot"><button class="btn sec" id="cam-x2">Cancel</button><button class="btn" id="shoot" style="background:var(--coral);border-color:var(--coral)">${ICON.camera}Shoot in 3 seconds</button></div></div>`;
+  const close = () => { layer.innerHTML = ''; S.camera = false; S.countdown = null; renderWall(); };
+  $('#cam-x').onclick = close; $('#cam-x2').onclick = close;
+  $('#shoot').onclick = () => {
+    $('#shoot').disabled = true; let n = 3;
+    const tick = () => {
+      const feed = $('#feed'); if (!feed) return;
+      feed.querySelector('.countdown')?.remove();
+      if (n > 0) { S.countdown = n; renderWall(); feed.insertAdjacentHTML('beforeend', `<div class="countdown"><span>${n}</span></div>`); n--; later(tick, 850); return; }
+      feed.insertAdjacentHTML('beforeend', '<div class="flash"></div>');
+      S.countdown = 0; renderWall();
+      later(() => { layer.innerHTML = ''; S.camera = false; S.countdown = null; set({ photo: true }); }, 500);
+    };
+    tick();
+  };
+}
+
+function acquire() {
+  const t = new Date(); const hh = String(t.getHours()).padStart(2, '0'), mm = String(t.getMinutes()).padStart(2, '0');
+  const g = S.groupMode;
+  const job = { id: jobSeq++, who: g ? `Group of ${S.group.length}` : `${S.person.nome} ${S.person.cognome}`, email: g ? `${S.group.length} recipients` : S.person.email, n: g ? S.group.length : 1, state: online ? 'gen' : 'wait', seed: jobSeq % 3, t: `${hh}:${mm}` };
+  jobs.unshift(job); popupDismissed = false;
+  set({ phase: 'accepted', lastSaved: `${hh}:${mm}:${String(t.getSeconds()).padStart(2, '0')}`, photo: false });
+  if (online) later(() => advance(job), 3500);
+  later(() => { if (S.phase === 'accepted') resetGuest(); }, 12000);
+}
+function advance(job) { if (job.state === 'gen' && online) { job.state = 'appr'; render(); } }
+function resetGuest() { set({ phase: 'search', query: '', person: null, groupMode: false, group: [], consent: false, consents: [], photo: false, error: '' }); }
+
+function renderMonitor() {
+  const m = $('#monitor'); const appr = jobs.filter(j => j.state === 'appr').length; const work = jobs.filter(j => j.state === 'gen' || j.state === 'wait').length;
+  if (!online) { m.className = 'monitor warn'; m.innerHTML = `${ICON.warn}<span><b>Network down · keep shooting.</b> New photos stay saved on the PC; generation and email restart when the network is back.</span>`; }
+  else { m.className = 'monitor'; m.innerHTML = `${ICON.ok}<span><b>${appr ? `${appr} ${appr === 1 ? 'portrait' : 'portraits'} to approve · you can keep shooting` : work ? `${work} ${work === 1 ? 'photo' : 'photos'} in progress · you can keep shooting` : 'Ready to shoot'}</b></span>`; }
+  const c = $('#q-count'); c.hidden = !(appr + work); c.textContent = appr + work;
+}
+
+// Finestre e popup di controllo
+function renderLayer() {
+  if (S.camera) return;
+  const layer = $('#op-layer');
+  let h = '';
+  if (S.modal === 'queue') {
+    const cnt = k => jobs.filter(j => j.state === k).length;
+    const lbl = { wait: ['waiting for network', 't-wait'], gen: ['generating', 't-gen'], appr: ['to approve', 't-appr'], done: ['delivered', 't-done'], block: ['blocked', 't-block'] };
+    h = `<div class="backdrop"><section class="modal" role="dialog" aria-label="Queue"><div class="modal-head"><div><span class="label">Updated every 3 seconds</span><h2>Queue and checks</h2></div><button class="icon-btn" data-close aria-label="Close">${ICON.x}</button></div>
+      <div class="qsum">${Object.keys(lbl).map(k => `<div class="${k === 'block' && cnt(k) ? 'alert' : ''}"><strong>${cnt(k)}</strong><span>${lbl[k][0]}</span></div>`).join('')}</div>
+      ${jobs.map(j => `<div class="job"><span><strong>${esc(j.who)}</strong><small>${esc(j.email)} · shot at ${j.t}</small></span><span class="tag ${lbl[j.state][1]}">${lbl[j.state][0]}</span></div>`).join('')}
+      <p class="label" style="margin-top:14px">The queue lives in SQLite and survives a restart. Re-sends go per recipient and never duplicate; a new generation asks for confirmation because it costs credits.</p></section></div>`;
+  } else if (S.modal === 'more') {
+    h = `<div class="backdrop"><section class="modal" role="dialog" aria-label="Station tools"><div class="modal-head"><h2>Station tools</h2><button class="icon-btn" data-close aria-label="Close">${ICON.x}</button></div>
+      <p class="intro" style="margin-bottom:8px">Check the station: runs every test without taking a photo or sending an email.</p>
+      <div class="checks" id="checks">${['Free disk space', 'USB webcam', 'AI image service', 'Email server'].map(k => `<div><span>${k}</span><span class="label">not run</span></div>`).join('')}</div>
+      <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap"><button class="btn" id="run-check">Check the station</button><button class="btn sec" id="auto">Switch to automatic delivery</button></div><p class="label" id="auto-msg" style="margin-top:10px"></p></section></div>`;
+  } else {
+    const waiting = jobs.filter(j => j.state === 'appr');
+    if (waiting.length && !popupDismissed) {
+      const j = waiting[waiting.length - 1];
+      h = `<aside class="review-pop" aria-label="Check before email"><div style="display:flex;justify-content:space-between"><span class="label">Operator only · ${waiting.length} to approve</span><button class="icon-btn" style="width:30px;height:30px" id="pop-x" aria-label="Minimise">${ICON.x}</button></div>
+        <h3>Portrait ready</h3><div class="portrait">${framed(j.seed, j.n)}</div>
+        <div style="margin-top:8px"><strong>${esc(j.who)}</strong><br><small class="label">${esc(j.email)}</small></div>
+        <div class="row"><button class="btn" id="approve">Approve and send</button><button class="btn sec" id="block">Don't send</button></div>
+        <div class="foot"><button class="tbtn" id="later">Later</button><button class="tbtn" id="pop-queue">Open the whole queue</button></div></aside>`;
+    }
+  }
+  layer.innerHTML = h;
+  layer.querySelectorAll('[data-close]').forEach(b => b.onclick = () => set({ modal: null }));
+  const on = (sel, fn) => { const el = layer.querySelector(sel); if (el) el.onclick = fn; };
+  on('#run-check', () => { const vals = ['41 GB free', '1920×1080 found', online ? 'reachable · key valid' : 'not reachable · photos will wait', 'login OK · nothing sent']; $('#checks').innerHTML = ['Free disk space', 'USB webcam', 'AI image service', 'Email server'].map((k, i) => `<div><span>${k}</span><span class="tag ${!online && i === 2 ? 't-wait' : 't-done'}">${vals[i]}</span></div>`).join(''); });
+  on('#auto', () => { $('#auto-msg').textContent = 'Automatic delivery on: new portraits are emailed without the popup. Blocked portraits stay blocked, even after a restart.'; });
+  const top = () => jobs.filter(j => j.state === 'appr').slice(-1)[0];
+  on('#approve', () => { top().state = 'done'; render(); });
+  on('#block', () => { top().state = 'block'; render(); });
+  on('#later', () => { popupDismissed = true; render(); });
+  on('#pop-x', () => { popupDismissed = true; render(); });
+  on('#pop-queue', () => set({ modal: 'queue' }));
+}
+$('#open-queue').onclick = () => set({ modal: 'queue' });
+$('#open-more').onclick = () => set({ modal: 'more' });
+
+// ---------- Wall ----------
+function renderWall() {
+  const p = S.phase, g = S.groupMode, w = $('#wall-body'), mos = $('#mosaic');
+  const cinema = (p === 'search' && !S.camera) || p === 'accepted';
+  mos.classList.toggle('dim', !cinema);
+  let h = '';
+  if (p === 'search') {
+    h = `<div class="dock"><div class="intro-w"><span class="eyebrow">Assembly 2026 · Built together</span><h1>Every piece counts.</h1>
+      <p>${S.query.trim() ? `We're looking for: <strong>${esc(S.query)}</strong>` : g ? `One photo together. ${S.group.length} ${S.group.length === 1 ? 'person' : 'people'} confirmed, 2 to 5 per group.` : 'One piece at a time, together. The next one could be you.'}</p></div>
+      <ol class="journey"><li>${ICON.users}<strong>Your name</strong>The operator finds you.</li><li>${ICON.shield}<strong>Your choice</strong>Read the notice, decide.</li><li>${ICON.camera}<strong>The photo</strong>Look at the camera.</li><li>${ICON.mail}<strong>By email</strong>Your portrait arrives later.</li></ol></div>`;
+  } else if (p === 'details') {
+    const x = S.person;
+    h = `<div class="wall-content"><span class="eyebrow">01 · ${g ? 'A memory to build together' : 'Your portrait starts here'}</span><h1>Hi, ${esc(x.nome)}.</h1><p>Check your details. In a moment you'll be part of the picture.</p>
+      <dl class="datacard"><div><dt>Name</dt><dd>${esc(x.nome)}</dd></div><div><dt>Surname</dt><dd>${esc(x.cognome)}</dd></div><div class="em"><dt>Email for your portrait</dt><dd>${esc(x.email) || '<span style="color:var(--muted);font-weight:400">To complete together</span>'}</dd></div></dl>
+      <p style="font-size:16px;color:#c7cbe6">If something is wrong, tell the operator. Check the email above all.</p>
+      ${g && S.group.length ? `<div class="members">${S.group.map(m => `<span>${esc(m.nome)} ${esc(m.cognome)}</span>`).join('')}</div>` : ''}</div>`;
+  } else if (p === 'consent') {
+    h = `<div class="wall-content"><span class="eyebrow">02 · Your choice, before the shot</span><h1>${g ? 'A memory together.' : 'A memory of your own.'}<br>A conscious choice.</h1>
+      ${g ? `<div class="members" style="margin-bottom:14px">${S.group.map((m, i) => `<span class="${S.consents[i] ? 'yes' : ''}">${S.consents[i] ? '✓ ' : ''}${esc(m.nome)} ${esc(m.cognome)}</span>`).join('')}</div>` : ''}
+      <div class="wall-privacy">${PRIVACY}</div><p style="font-size:15px;color:#c7cbe6;margin-top:10px">This screen follows the operator's scrolling.</p></div>`;
+  } else if (p === 'photo') {
+    const live = S.camera;
+    h = `<div class="wall-content" style="align-items:center;text-align:center"><span class="eyebrow">03 · The photo</span><h1>${live ? (g ? 'Look at the camera' : 'Look at the camera') : S.photo ? (g ? 'Your photo' : 'Your photo') : (g ? 'Get ready, together' : 'Get ready')}</h1>
+      <p>${g ? 'Stand close, all faces visible.' : 'Light on your face, relaxed look. Choose the expression you want to see in your portrait.'}</p>
+      <div class="wall-photo" style="width:min(760px,100%)">${live || S.photo ? feedArt(g) + (live && !g ? '<div class="guide"></div>' : '') : ''}${S.countdown ? `<div class="countdown"><span>${S.countdown}</span></div>` : ''}${S.countdown === 0 ? '<div class="flash"></div>' : ''}${!live && !S.photo ? `<div style="position:absolute;inset:0;display:grid;place-items:center;border:2px dashed #ffffff40;border-radius:12px;color:#c7cbe6">${ICON.camera.replace('<svg', '<svg style="width:60px;height:60px"')}</div>` : ''}</div></div>`;
+  } else if (p === 'accepted') {
+    h = `<div class="flash"></div><div class="dock" style="flex-direction:row;align-items:center"><span class="thanks-icon">${ICON.check}</span><div><span class="eyebrow">${g ? "Shot done · you're in it too" : "Shot done · you're in it too"}</span><h1>Done${!g && S.person ? `, ${esc(S.person.nome)}` : ''}.</h1>
+      <p>${g ? 'Your portrait will reach each of you by email.' : 'Your portrait will arrive by email.'} The portrait itself is never shown on this screen.</p></div></div>`;
+  }
+  w.innerHTML = h;
+}
+
+function render() { renderOp(); renderMonitor(); renderLayer(); renderWall(); }
+
+// Rete: le foto restano salvate e la coda riparte da sola
+$('#net-toggle').onclick = () => {
+  online = !online;
+  $('#net-toggle').setAttribute('aria-pressed', String(!online));
+  $('#net-toggle').textContent = online ? 'Simulate network loss' : 'Network is down · restore it';
+  if (online) jobs.filter(j => j.state === 'wait').forEach((j, i) => { j.state = 'gen'; later(() => advance(j), 2500 + i * 900); });
+  render();
+};
+$('#restart').onclick = init;
+
+init();
+// Link diretti agli stati, usati anche per gli screenshot: ?view=details|consent|camera|approve|queue
+(function deepLink() {
+  const v = new URLSearchParams(location.search).get('view');
+  if (!v) return;
+  const g = { ...GUESTS[0] };
+  if (v === 'details') set({ person: g, phase: 'details' });
+  if (v === 'consent') set({ person: g, phase: 'consent' });
+  if (v === 'camera') { set({ person: g, phase: 'photo', consent: true }); openCamera(); $('#feed').insertAdjacentHTML('beforeend', '<div class="countdown"><span>2</span></div>'); S.countdown = 2; renderWall(); }
+  if (v === 'approve' || v === 'queue') {
+    jobs.unshift({ id: 9, who: 'Marco Prova', email: 'marco.prova@example.com', n: 1, state: 'gen', seed: 0, t: '11:02' }, { id: 8, who: 'Giulia Demo', email: 'giulia.demo@example.com', n: 1, state: 'appr', seed: 1, t: '10:58' });
+    set({ lastSaved: '11:02:37', modal: v === 'queue' ? 'queue' : null });
+  }
+})();
+</script>
+</body>
+</html>

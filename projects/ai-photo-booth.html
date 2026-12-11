@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Event Photo Booth - case study</title>
+<meta name="description" content="Offline-first AI portrait booth for a live event: webcam capture with consent, an image-edit model, a branded frame, operator approval and one email per guest.">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap"><a class="brand" href="../index.html">Mattia Baldassarre</a><nav class="nav"><a href="../index.html#projects">Projects</a><a href="../index.html#experience">Experience</a><a href="../index.html#contact">Contact</a></nav></div></header>
+
+<main class="wrap case">
+  <p class="eyebrow">Work project · Compagnia delle Opere · October 2026</p>
+  <h1>AI Event Photo Booth</h1>
+  <p class="lead">A photo booth for a national assembly with live guests. It photographs one person or a group of two to five, turns the shot into an illustrated portrait with an image-editing model, adds the event frame and emails it to each guest. Guests don't wait at the booth, and it keeps working when the venue's internet doesn't.</p>
+  <p class="meta"><span>Role: design and development (with an AI coding agent)</span><span>Status: used at the event, project closed</span><span>Code: private (employer's property)</span></p>
+  <div class="btns"><a class="btn primary" href="../demos/ai-photo-booth/">Open the interactive demo →</a></div>
+  <p class="it" style="margin-top:22px"><strong>In italiano:</strong> postazione fotografica con IA per l'assemblea nazionale di ottobre 2026. Scatta una foto con la webcam, genera un ritratto illustrato con un modello di modifica delle immagini, aggiunge la cornice dell'evento e lo invia via email a ogni partecipante. Funziona anche senza Internet, chiede il consenso a ogni persona e cancella le foto dopo 48 ore.</p>
+
+  <div class="facts">
+    <div class="fact"><b>4 days</b><span>from first commit to the morning of the event</span></div>
+    <div class="fact"><b>202</b><span>automated tests (173 backend, 29 frontend)</span></div>
+    <div class="fact"><b>15</b><span>versioned prompt files</span></div>
+    <div class="fact"><b>48 h</b><span>before original photos are deleted</span></div>
+  </div>
+
+  <div class="prose">
+    <h2>The problem</h2>
+    <p>The organisers wanted to give every guest a personal souvenir that matched the event's artwork and slogan. Three constraints shaped the design:</p>
+    <ul>
+      <li><b>No queue at the booth.</b> Generating a high-quality portrait takes time, so the guest shoots, confirms and leaves; the portrait arrives by email later.</li>
+      <li><b>Unreliable venue internet.</b> Shooting must work offline, and generation and email must catch up by themselves.</li>
+      <li><b>Privacy agreed with the organisers:</b> only name, surname and email; explicit consent before the shot; no marketing or social posting; short retention.</li>
+    </ul>
+
+    <h2>What I built</h2>
+    <ul>
+      <li><b>Guest lookup</b> from a list imported from CSV, or manual entry, with the email confirmed and a consent box that is not pre-ticked, for each person.</li>
+      <li><b>Capture:</b>
+        <ul>
+          <li>the USB webcam chosen directly, never falling back to the built-in camera;</li>
+          <li>a face guide and a quality check in the browser;</li>
+          <li>a brightness boost (default +25%) also applied to the saved file;</li>
+          <li>single or group mode.</li>
+        </ul></li>
+      <li><b>A second screen for the guests</b> with a looping teaser, a countdown and the shot, kept in sync with the operator screen. The generated portrait is never shown there.</li>
+      <li><b>Generation:</b> six scenes on the event's theme, 4:5 for singles and 3:2 for groups, through an image-editing model at 2K. The prompt version is saved with each job, so a re-send uses exactly the same prompt.</li>
+      <li><b>Delivery:</b> the event frame composed locally and a separate email for each person; in a group, everyone gets their own.</li>
+      <li><b>A persistent queue</b> that resumes after network loss or a restart, with a panel for counters, "to check" items and bulk re-sends without duplicates.</li>
+      <li><b>Approval before email:</b> Approve and send, Don't send or Later, then "Switch to automatic" once the operator trusts the output.</li>
+      <li><b>"Check the station":</b> disk, webcam, AI service and mail, without taking a photo or sending an email.</li>
+    </ul>
+
+    <h2>Architecture</h2>
+    <div class="flow" aria-label="Architecture diagram">
+      <div class="node">USB webcam</div><span class="arrow">→</span>
+      <div class="node">Operator screen<small>React + TypeScript</small></div><span class="arrow">⇄ BroadcastChannel ⇄</span>
+      <div class="node">Wall screen<small>teaser · countdown</small></div>
+    </div>
+    <div class="flow">
+      <div class="node">FastAPI<small>localhost only</small></div><span class="arrow">→</span>
+      <div class="node">SQLite<small>guests · jobs · deliveries</small></div><span class="arrow">→</span>
+      <div class="node">Queue worker<small>resumes after network loss</small></div><span class="arrow">→</span>
+      <div class="node">Image-edit API<small>upload · edit · poll · download</small></div><span class="arrow">→</span>
+      <div class="node">Frame (Pillow)</div><span class="arrow">→</span>
+      <div class="node">Approval?</div><span class="arrow">→</span>
+      <div class="node">SMTP<small>one email per guest</small></div>
+    </div>
+
+    <h2>Technical choices I'm proud of</h2>
+    <ul>
+      <li><b>Offline-first, proven on site.</b> Shooting, confirming and saving never depend on the internet. A "ten minutes without internet" test was run on the real station two days before the event, and the email arrived after reconnection.</li>
+      <li><b>No duplicates, state that survives restarts:</b>
+        <ul>
+          <li>re-sends go per recipient;</li>
+          <li>blocked portraits stay blocked after a restart and in automatic mode;</li>
+          <li>reference images are checked with SHA-256 before each generation.</li>
+        </ul></li>
+      <li><b>Prompt engineering with versions:</b> 15 prompt files. Version 3 of the final style fixed an anatomy error seen in a group test. Faces must stay faithful to the photo, and groups show exactly the people photographed, with no invented faces.</li>
+      <li><b>Privacy in the code, not just in a document:</b> minimal data, per-person consent, photos expiring after 48 hours, a scheduled clean-up of the guest list, and a wall that never shows the result. I also checked and documented the AI and email providers' terms.</li>
+      <li><b>Testing without spending:</b> a simulated USB webcam, a 100-capture mixed run and six visual cases with fictional subjects. AI and email are mocked, so tests use no credits and send nothing.</li>
+      <li><b>Real hardware details:</b> direct USB camera selection, full-screen kiosk mode, a non-mirrored preview, light correction on the saved file.</li>
+    </ul>
+
+    <h2>Tools and why I chose them</h2>
+    <ul>
+      <li><b>FastAPI + httpx (async):</b> the backend mostly waits on a remote image API. Async calls keep the server responsive while jobs are polled, and FastAPI validates every request with Pydantic.</li>
+      <li><b>SQLite + a file-locked worker:</b> the queue must survive a crash or a reboot on a single PC, and SQLite needs no server.</li>
+      <li><b>React + TypeScript + Vite:</b> two live screens with a camera, a countdown and dialogs are easier to build as components. Vite makes the build fast.</li>
+      <li><b>BroadcastChannel:</b> the operator and the wall are two windows of the same browser, so they can talk without a WebSocket server.</li>
+      <li><b>A hosted image-editing model:</b> an editing model, rather than one that generates from scratch, starts from the real photo, so faces stay recognisable while the style changes. It runs in the cloud, so the venue needs no GPU. The cost is per image, so the queue asks for confirmation before any re-generation.</li>
+      <li><b>Pillow for the frame:</b> composing locally keeps the frame pixel-perfect and avoids asking the model to draw text and logos, which image models get wrong.</li>
+      <li><b>Plain SMTP:</b> one personal email per guest from the event mailbox; nothing more was needed.</li>
+      <li><b>Playwright with a fake webcam:</b> the whole flow runs in a real browser on every change, without a camera or a person in front of it.</li>
+    </ul>
+
+    <h2>Honest limits</h2>
+    <ul>
+      <li>It was built for one event and one PC; there is no multi-booth setup.</li>
+      <li>I haven't published delivery numbers or average generation times from the event.</li>
+      <li>It depends on a paid external image service.</li>
+    </ul>
+
+    <h2>Stack</h2>
+    <div class="stack"><span>Python 3.11</span><span>FastAPI</span><span>httpx (async)</span><span>Pydantic</span><span>Pillow</span><span>SQLite</span><span>React 18</span><span>TypeScript</span><span>Vite</span><span>BroadcastChannel</span><span>Image-editing model API</span><span>SMTP</span><span>Playwright</span><span>PowerShell</span></div>
+
+    <p class="note" style="margin-top:28px">The source code, prompts and event artwork belong to my employer and stay private. The demo uses made-up guests, drawn silhouettes instead of faces and a neutral frame. I'm happy to walk through the code in an interview.</p>
+  </div>
+</main>
+
+<footer><div class="wrap"><a href="../index.html">← All projects</a></div></footer>
+</body>
+</html>

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mattia Baldassarre - AI & software projects</title>
+<meta name="description" content="Portfolio of Mattia Baldassarre: OCR and document AI, private AI assistants, internal tools and automations. Case studies and interactive demos with made-up data.">
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  .card .thumb { display: block; margin: -20px -20px 6px; border-bottom: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0; overflow: hidden; aspect-ratio: 636 / 300; background: var(--surface-2); }
+  .card .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top left; transition: transform .3s ease; }
+  .card:hover .thumb img { transform: scale(1.03); }
+  .how { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .how div { border-left: 3px solid var(--accent); padding: 4px 0 4px 14px; }
+  .how p { margin: 4px 0 0; color: var(--muted); font-size: .95rem; }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap"><a class="brand" href="#">Mattia Baldassarre</a><nav class="nav"><a href="#projects">Projects</a><a href="#how">How I work</a><a href="#experience">Experience</a><a href="#skills">Skills</a><a href="#contact">Contact</a></nav></div></header>
+
+<main class="wrap">
+  <section class="hero">
+    <p class="eyebrow">IT, Data & Digitalization Lead · Milan, Italy</p>
+    <h1>I build practical AI tools that people in an office actually use.</h1>
+    <p class="lead">Document AI and OCR, private AI assistants, internal web apps and automations. I take them from the problem to a tested tool in use, with security and privacy built in from the start.</p>
+    <div class="btns"><a class="btn primary" href="#projects">See the projects</a><a class="btn" href="https://github.com/mattiabalda01">GitHub</a></div>
+    <p class="it" style="margin-top:26px"><strong>In italiano:</strong> sviluppo strumenti di IA e software per l'ufficio: lettura di documenti con OCR, assistenti IA privati, applicazioni interne e automazioni. Molti progetti sono lavoro per il mio datore di lavoro: qui trovi spiegazioni e demo con dati inventati, non il codice.</p>
+  </section>
+
+  <section aria-labelledby="h-what">
+    <div class="pillars">
+      <div class="pillar"><h3 id="h-what">Document AI</h3><p>OCR pipelines that turn messy scanned PDFs into tables and numbers people can check and correct.</p></div>
+      <div class="pillar"><h3>Private AI</h3><p>Local models, MCP tools and budgeted cloud models, with team-level permissions and GDPR / AI Act in mind.</p></div>
+      <div class="pillar"><h3>Internal tools</h3><p>Self-hosted web apps with roles, backups and tests, built for a real office of non-technical users.</p></div>
+      <div class="pillar"><h3>Automation</h3><p>Email, scheduling and event workflows that run by themselves, with a person approving before anything goes out.</p></div>
+    </div>
+  </section>
+
+  <section id="projects">
+    <div class="section-head"><h2>Projects</h2><p>Each one has a case study (the problem, what I built, the tools and why) and an interactive demo with made-up data.</p></div>
+    <div class="grid">
+
+      <article class="card">
+        <a class="thumb" href="demos/bank-statement-ocr/" aria-hidden="true" tabindex="-1"><img src="assets/thumbs/finance.png" alt="" loading="lazy"></a>
+        <span class="ctx">Work · 2026 · in use</span>
+        <h3>Finance Platform: Bank Statement OCR + CRM</h3>
+        <p>An OCR engine reads Italian bank statements, even scans, finds the 1-3 useful pages out of 50, rebuilds the tables and computes the savings. Around it there is a CRM that replaced shared Excel files.</p>
+        <div class="tags"><span class="tag">OCR</span><span class="tag">Python</span><span class="tag">FastAPI</span><span class="tag">Next.js</span><span class="tag">Document AI</span></div>
+        <div class="links"><a href="projects/bank-statement-ocr.html">Case study</a><a href="demos/bank-statement-ocr/">Live demo</a></div>
+      </article>
+
+      <article class="card">
+        <a class="thumb" href="demos/office-ai-assistants/" aria-hidden="true" tabindex="-1"><img src="assets/thumbs/assistants.png" alt="" loading="lazy"></a>
+        <span class="ctx">Work · 2026 · ready to deploy</span>
+        <h3>Office AI Assistants</h3>
+        <p>One private AI assistant per office team, with its own tools: documents, slides, video, and Claude within a monthly budget. It runs on a local model and learns from approved good practices.</p>
+        <div class="tags"><span class="tag">LLM</span><span class="tag">MCP</span><span class="tag">Node.js</span><span class="tag">LibreChat</span><span class="tag">Ollama</span></div>
+        <div class="links"><a href="projects/office-ai-assistants.html">Case study</a><a href="demos/office-ai-assistants/">Live demo</a></div>
+      </article>
+
+      <article class="card">
+        <a class="thumb" href="demos/office-helpdesk/" aria-hidden="true" tabindex="-1"><img src="assets/thumbs/helpdesk.png" alt="" loading="lazy"></a>
+        <span class="ctx">Work · 2026 · in use</span>
+        <h3>Office Helpdesk</h3>
+        <p>A self-hosted helpdesk for IT and facilities requests on the office network. It has queues, states that need a reason, a weekly batch for external consultants and verified daily backups.</p>
+        <div class="tags"><span class="tag">Python</span><span class="tag">Flask</span><span class="tag">SQLite</span><span class="tag">Vanilla JS</span><span class="tag">Security</span></div>
+        <div class="links"><a href="projects/office-helpdesk.html">Case study</a><a href="demos/office-helpdesk/">Live demo</a></div>
+      </article>
+
+      <article class="card">
+        <a class="thumb" href="demos/webinar-automation/" aria-hidden="true" tabindex="-1"><img src="assets/thumbs/webinar.png" alt="" loading="lazy"></a>
+        <span class="ctx">Work · 2026 · in use</span>
+        <h3>Webinar Email Automation</h3>
+        <p>Google Forms sign-ups become scheduled confirmations and reminders, sent from the team's Outlook only after a person approves. An AI model drafts everything from the poster.</p>
+        <div class="tags"><span class="tag">Node.js</span><span class="tag">Google Sheets API</span><span class="tag">Outlook</span><span class="tag">Scheduling</span><span class="tag">LLM</span></div>
+        <div class="links"><a href="projects/webinar-automation.html">Case study</a><a href="demos/webinar-automation/">Live demo</a></div>
+      </article>
+
+      <article class="card">
+        <a class="thumb" href="demos/ai-photo-booth/" aria-hidden="true" tabindex="-1"><img src="assets/thumbs/photo-booth.png" alt="" loading="lazy"></a>
+        <span class="ctx">Work · Oct 2026 · used at the event</span>
+        <h3>AI Event Photo Booth</h3>
+        <p>An AI portrait booth for a national assembly. It takes the photo with consent, generates an illustrated portrait, adds the event frame and emails each guest. It works offline and deletes photos after 48 hours.</p>
+        <div class="tags"><span class="tag">Generative AI</span><span class="tag">FastAPI</span><span class="tag">React</span><span class="tag">TypeScript</span><span class="tag">Privacy</span></div>
+        <div class="links"><a href="projects/ai-photo-booth.html">Case study</a><a href="demos/ai-photo-booth/">Live demo</a></div>
+      </article>
+
+      <article class="card">
+        <a class="thumb" href="demos/local-ai-workbench/" aria-hidden="true" tabindex="-1"><img src="assets/thumbs/workbench.png" alt="" loading="lazy"></a>
+        <span class="ctx">Personal · Dec 2026 · prototype</span>
+        <h3>Local AI Workbench</h3>
+        <p>One console to compare language models on the same files: local models, rented GPUs and cloud APIs. Models can run checks on an app in Docker, and GPU rental has cost guards.</p>
+        <div class="tags"><span class="tag">Local LLM</span><span class="tag">vLLM</span><span class="tag">RunPod</span><span class="tag">MCP</span><span class="tag">Docker</span></div>
+        <div class="links"><a href="projects/local-ai-workbench.html">Case study</a><a href="demos/local-ai-workbench/">Live demo</a></div>
+      </article>
+
+
+    </div>
+  </section>
+
+  <section id="how">
+    <div class="section-head"><h2>How I work</h2></div>
+    <div class="how">
+      <div><b>From problem to production</b><p>I talk to the people who will use the tool, write down the problem, build it, test it and keep it running.</p></div>
+      <div><b>AI-assisted development</b><p>I design, specify and review; much of the code is written with AI coding agents (Codex, Claude Code). Every change goes through tests and my review, and I document the decisions.</p></div>
+      <div><b>Privacy and security by default</b><p>Least-privilege roles, signed links, no personal data in logs, consent where it matters, GDPR and AI Act notes for colleagues.</p></div>
+      <div><b>Costs under control</b><p>Local models and free tools first. Cloud services only where they pay off, with budgets, limits and a confirmation before spending.</p></div>
+    </div>
+  </section>
+
+  <section id="experience">
+    <div class="section-head"><h2>Experience</h2></div>
+    <div class="timeline">
+      <div class="tl-item"><div class="when">2026 - today</div><div><h3>IT, Data & Digitalization Lead · Compagnia delle Opere</h3><p>IT lead for the office and developer of its internal tools: the finance platform with document AI, private AI assistants for each team, the helpdesk, webinar automation and event tools.</p></div></div>
+      <div class="tl-item"><div class="when">Education</div><div><h3>Master in AI & Data Analytics · University of Milano-Bicocca</h3><p>Applied AI and data analytics.</p></div></div>
+      <div class="tl-item"><div class="when">2024 - 2025</div><div><h3>Data Analytics course · Epicode</h3><p>Excel, SQL (MySQL), Python and Power BI, with a final project on each.</p></div></div>
+    </div>
+  </section>
+
+  <section id="skills">
+    <div class="section-head"><h2>Skills</h2></div>
+    <div class="stack">
+      <span>Python</span><span>FastAPI · Flask</span><span>pandas</span><span>OCR (RapidOCR, PyMuPDF)</span><span>Google Document AI</span>
+      <span>JavaScript / TypeScript</span><span>Node.js</span><span>React · Next.js</span><span>SQL · SQLite · PostgreSQL</span>
+      <span>LLM tooling (MCP, Ollama, vLLM, Claude API)</span><span>AI coding agents (Codex, Claude Code)</span><span>Docker</span><span>PowerShell</span><span>GitHub Actions</span>
+      <span>Playwright</span><span>Power BI · Excel</span><span>Security & GDPR basics</span>
+    </div>
+  </section>
+
+  <section id="contact">
+    <div class="section-head"><h2>Contact</h2><p>Happy to walk through any project, including the private code, in an interview.</p></div>
+    <div class="btns">
+      <a class="btn" href="https://github.com/mattiabalda01">GitHub</a>
+      <a class="btn primary" href="https://www.linkedin.com/in/mbaldassarre01" rel="me">LinkedIn</a>
+    </div>
+  </section>
+</main>
+
+<footer><div class="wrap">Built with plain HTML and CSS, no trackers. All demo data is made up.</div></footer>
+</body>
+</html>
