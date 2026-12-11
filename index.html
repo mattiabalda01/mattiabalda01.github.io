@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mattia Baldassarre - AI & software projects</title>
-<meta name="description" content="Portfolio of Mattia Baldassarre: OCR and document AI, private AI assistants, internal tools and automations. Case studies and interactive demos with made-up data.">
+<meta name="description" content="Portfolio of Mattia Baldassarre: OCR and document AI, private AI assistants, machine learning on business data, internal tools and automations. Case studies and interactive demos with made-up data.">
 <link rel="stylesheet" href="assets/style.css">
 <style>
   .card .thumb { display: block; margin: -20px -20px 6px; border-bottom: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0; overflow: hidden; aspect-ratio: 636 / 300; background: var(--surface-2); }
@@ -22,9 +22,9 @@
   <section class="hero">
     <p class="eyebrow">IT, Data & Digitalization Lead · Milan, Italy</p>
     <h1>I build practical AI tools that people in an office actually use.</h1>
-    <p class="lead">Document AI and OCR, private AI assistants, internal web apps and automations. I take them from the problem to a tested tool in use, with security and privacy built in from the start.</p>
+    <p class="lead">Document AI and OCR, private AI assistants, machine learning on business data, internal web apps and automations. I take them from the problem to a tested tool in use, with security and privacy built in from the start.</p>
     <div class="btns"><a class="btn primary" href="#projects">See the projects</a><a class="btn" href="https://github.com/mattiabalda01">GitHub</a></div>
-    <p class="it" style="margin-top:26px"><strong>In italiano:</strong> sviluppo strumenti di IA e software per l'ufficio: lettura di documenti con OCR, assistenti IA privati, applicazioni interne e automazioni. Molti progetti sono lavoro per il mio datore di lavoro: qui trovi spiegazioni e demo con dati inventati, non il codice.</p>
+    <p class="it" style="margin-top:26px"><strong>In italiano:</strong> sviluppo strumenti di IA e software per l'ufficio: lettura di documenti con OCR, assistenti IA privati, modelli previsionali sui dati, applicazioni interne e automazioni. Molti progetti sono lavoro per il mio datore di lavoro: qui trovi spiegazioni e demo con dati inventati, non il codice.</p>
   </section>
 
   <section aria-labelledby="h-what">
@@ -32,6 +32,7 @@
       <div class="pillar"><h3 id="h-what">Document AI</h3><p>OCR pipelines that turn messy scanned PDFs into tables and numbers people can check and correct.</p></div>
       <div class="pillar"><h3>Private AI</h3><p>Local models, MCP tools and budgeted cloud models, with team-level permissions and GDPR / AI Act in mind.</p></div>
       <div class="pillar"><h3>Internal tools</h3><p>Self-hosted web apps with roles, backups and tests, built for a real office of non-technical users.</p></div>
+      <div class="pillar"><h3>Data &amp; ML</h3><p>Analyses and forecasting models on business data, with leakage checks, honest validation and results people can act on.</p></div>
       <div class="pillar"><h3>Automation</h3><p>Email, scheduling and event workflows that run by themselves, with a person approving before anything goes out.</p></div>
     </div>
   </section>
@@ -56,6 +57,15 @@
         <p>One private AI assistant per office team, with its own tools: documents, slides, video, and Claude within a monthly budget. It runs on a local model and learns from approved good practices.</p>
         <div class="tags"><span class="tag">LLM</span><span class="tag">MCP</span><span class="tag">Node.js</span><span class="tag">LibreChat</span><span class="tag">Ollama</span></div>
         <div class="links"><a href="projects/office-ai-assistants.html">Case study</a><a href="demos/office-ai-assistants/">Live demo</a></div>
+      </article>
+
+      <article class="card">
+        <a class="thumb" href="demos/member-churn-forecast/" aria-hidden="true" tabindex="-1"><img src="assets/thumbs/forecast.png" alt="" loading="lazy"></a>
+        <span class="ctx">Work · Sep 2026 · prototype on synthetic data</span>
+        <h3>Member Renewal Forecast &amp; Data Analysis</h3>
+        <p>A model that estimates which association members won't renew, and a local app that turns it into a call list with a reason for each name. Leakage-safe variables, validation by member, and the same pipeline as a KNIME workflow.</p>
+        <div class="tags"><span class="tag">Machine learning</span><span class="tag">scikit-learn</span><span class="tag">pandas</span><span class="tag">KNIME</span><span class="tag">Data analysis</span></div>
+        <div class="links"><a href="projects/member-churn-forecast.html">Case study</a><a href="demos/member-churn-forecast/">Live demo</a></div>
       </article>
 
       <article class="card">
@@ -111,8 +121,8 @@
   <section id="experience">
     <div class="section-head"><h2>Experience</h2></div>
     <div class="timeline">
-      <div class="tl-item"><div class="when">2026 - today</div><div><h3>IT, Data & Digitalization Lead · Compagnia delle Opere</h3><p>IT lead for the office and developer of its internal tools: the finance platform with document AI, private AI assistants for each team, the helpdesk, webinar automation and event tools.</p></div></div>
-      <div class="tl-item"><div class="when">Education</div><div><h3>Master in AI & Data Analytics · University of Milano-Bicocca</h3><p>Applied AI and data analytics.</p></div></div>
+      <div class="tl-item"><div class="when">2026 - today</div><div><h3>IT, Data & Digitalization Lead · Compagnia delle Opere</h3><p>IT lead for the office and developer of its internal tools: the finance platform with document AI, private AI assistants for each team, a member-renewal forecasting model, the helpdesk, webinar automation and event tools. I also run the recurring data analyses for the national office and the local offices.</p></div></div>
+      <div class="tl-item"><div class="when">Apr 2025 - Apr 2026</div><div><h3>Master in AI & Data Analytics · University of Milano-Bicocca</h3><p>Applied AI, machine learning and data analytics.</p></div></div>
       <div class="tl-item"><div class="when">2024 - 2025</div><div><h3>Data Analytics course · Epicode</h3><p>Excel, SQL (MySQL), Python and Power BI, with a final project on each.</p></div></div>
     </div>
   </section>
@@ -120,7 +130,7 @@
   <section id="skills">
     <div class="section-head"><h2>Skills</h2></div>
     <div class="stack">
-      <span>Python</span><span>FastAPI · Flask</span><span>pandas</span><span>OCR (RapidOCR, PyMuPDF)</span><span>Google Document AI</span>
+      <span>Python</span><span>FastAPI · Flask</span><span>pandas · scikit-learn</span><span>Machine learning (classification, validation, explainability)</span><span>KNIME</span><span>OCR (RapidOCR, PyMuPDF)</span><span>Google Document AI</span>
       <span>JavaScript / TypeScript</span><span>Node.js</span><span>React · Next.js</span><span>SQL · SQLite · PostgreSQL</span>
       <span>LLM tooling (MCP, Ollama, vLLM, Claude API)</span><span>AI coding agents (Codex, Claude Code)</span><span>Docker</span><span>PowerShell</span><span>GitHub Actions</span>
       <span>Playwright</span><span>Power BI · Excel</span><span>Security & GDPR basics</span>

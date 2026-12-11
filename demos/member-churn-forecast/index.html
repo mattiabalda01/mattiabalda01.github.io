@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo - Member Renewal Forecast</title>
+<meta name="description" content="Interactive demo with generated data: a churn-risk model for association members, with explanations from counted rates, call preparation, model quality and the KNIME workflow.">
+<style>
+  /* Demo ricostruita da zero: stessa struttura dell'app vera, palette neutra, dati generati qui. */
+  :root { --rail: #2b1d33; --rail2: #1c1222; --gold: #d9a441; --gold-l: #f0cf8a; --acc: #8a5a9e; --red: #b23a3a; --amb: #a86d12; --grn: #2f7a4a; --ink: #22192a; --ink2: #4a3f52; --mute: #74687c; --line: #e6dfe8; --line2: #f1ecf2; --bg: #f7f4f8; --pp: #fff; --sf: Cambria, Georgia, "Times New Roman", serif; --ss: "Segoe UI", system-ui, -apple-system, Arial, sans-serif; }
+  * { box-sizing: border-box; } [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--ss); }
+  button, input, select, textarea { font: inherit; color: inherit; } button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  @keyframes in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+  @keyframes grow { from { width: 0; } }
+
+  .demo-bar { position: sticky; top: 0; z-index: 40; display: flex; gap: 14px; align-items: center; padding: 6px 16px; background: #120b16; color: #c9bccf; font-size: 12.5px; flex-wrap: wrap; }
+  .demo-bar a { color: #fff; font-weight: 600; text-decoration: none; }
+  .shell { display: flex; min-height: calc(100vh - 31px); }
+  .rail { width: 242px; flex: 0 0 242px; position: sticky; top: 31px; height: calc(100vh - 31px); overflow-y: auto; background: linear-gradient(178deg, var(--rail) 0%, var(--rail2) 100%); color: #cbb9d4; }
+  .logo { padding: 1.2rem 1.2rem 1rem; display: flex; gap: .7rem; align-items: flex-start; border-bottom: 1px solid #ffffff17; }
+  .logo .mk { display: flex; align-items: flex-end; gap: 2px; height: 26px; padding-top: 3px; } .logo .mk i { width: 5px; border-radius: 1px; display: block; }
+  .logo .t { color: #fff; font-family: var(--sf); font-size: 1rem; line-height: 1.2; display: block; } .logo .s { font-size: .71rem; color: #9a86a5; margin-top: .2rem; display: block; }
+  .rg { padding: .9rem 0 .1rem; } .rg h4 { font-size: .7rem; font-weight: 600; color: #8f7a9a; margin: 0 0 .35rem; padding: 0 1.2rem; letter-spacing: .03em; text-transform: uppercase; }
+  .rail button { display: flex; width: 100%; align-items: center; gap: .55rem; padding: .42rem 1.2rem; color: #cbb9d4; background: none; border: 0; border-left: 3px solid transparent; font-size: .86rem; text-align: left; }
+  .rail button:hover { color: #fff; background: #ffffff0d; }
+  .rail button[aria-current="page"] { color: #fff; background: #d9a44122; border-left-color: var(--gold); font-weight: 600; }
+  .rail .g { width: 13px; height: 13px; flex: 0 0 13px; border-radius: 3px; border: 1.5px solid #ffffff47; } .rail button[aria-current="page"] .g { background: var(--gold); border-color: var(--gold); }
+  .rfoot { margin: 1rem 1.2rem; padding-top: .9rem; font-size: .72rem; color: #8f7a9a; border-top: 1px solid #ffffff17; }
+  .main { flex: 1; min-width: 0; }
+  .top { background: var(--pp); border-bottom: 1px solid var(--line); padding: .55rem 1.8rem; display: flex; align-items: center; gap: 1rem; position: sticky; top: 31px; z-index: 30; }
+  .top .cr { font-size: .82rem; color: var(--mute); } .top .cr b { color: var(--ink); font-weight: 600; }
+  .badge { margin-left: auto; font-size: .72rem; background: #fff6e2; color: #7a5410; border: 1px solid #ecd9ad; padding: .15rem .55rem; border-radius: 3px; }
+  .pad { padding: 1.8rem 1.8rem 4rem; max-width: 1280px; animation: in .25s ease-out both; }
+  h1 { font-family: var(--sf); font-weight: 400; font-size: 1.85rem; line-height: 1.2; margin: 0 0 .3rem; }
+  h2 { font-family: var(--sf); font-weight: 400; font-size: 1.22rem; margin: 2rem 0 .8rem; }
+  h3 { font-size: .76rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--mute); margin: 0 0 .65rem; }
+  .lead { color: var(--ink2); max-width: 76ch; margin: 0 0 1.2rem; }
+  .muted { color: var(--mute); } .small { font-size: .85rem; }
+  .card { background: var(--pp); border: 1px solid var(--line); border-radius: 5px; padding: 1.05rem 1.15rem; }
+  .grid { display: grid; gap: .85rem; } .g4 { grid-template-columns: repeat(4, 1fr); } .g3 { grid-template-columns: repeat(3, 1fr); } .g2 { grid-template-columns: repeat(2, 1fr); }
+  .gside { display: grid; grid-template-columns: 1.6fr 1fr; gap: 1.1rem; }
+  .tile .k { font-size: .74rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--mute); }
+  .tile .v { font-family: var(--sf); font-size: 1.85rem; line-height: 1.1; margin: .3rem 0 .1rem; font-variant-numeric: tabular-nums; }
+  .tile .n { font-size: .82rem; color: var(--mute); line-height: 1.4; }
+  .tile.r .v { color: var(--red); } .tile.a .v { color: var(--amb); } .tile.g .v { color: var(--grn); }
+  .hero { background: linear-gradient(180deg, var(--rail), var(--rail2)); color: #fff; border: none; } .hero .k { color: #b9a3c4; } .hero .v { font-size: 2.5rem; color: #fff; } .hero .n { color: #cbb9d4; }
+  .warn { background: #fff8ea; border: 1px solid #ecd9ad; border-left: 4px solid var(--gold); border-radius: 4px; padding: .9rem 1.1rem; margin: 0 0 1.2rem; }
+  .warn h4 { margin: 0 0 .35rem; font-size: .95rem; } .warn p { margin: .3rem 0; color: var(--ink2); max-width: 90ch; }
+  .note { background: var(--line2); border-radius: 4px; padding: .8rem 1rem; color: var(--ink2); font-size: .9rem; margin-bottom: 1rem; }
+  .hist { display: flex; align-items: flex-end; gap: 4px; height: 150px; padding-top: 8px; }
+  .hist i { flex: 1; border-radius: 3px 3px 0 0; animation: rise .6s ease-out both; } @keyframes rise { from { transform: scaleY(0); } } .hist i { transform-origin: bottom; }
+  .hx { display: flex; justify-content: space-between; font-size: .74rem; color: var(--mute); margin-top: 4px; }
+  .lg { display: flex; gap: 14px; font-size: .78rem; color: var(--mute); margin-top: 8px; } .lg i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  table { width: 100%; border-collapse: collapse; background: var(--pp); }
+  th { text-align: left; font-size: .74rem; text-transform: uppercase; letter-spacing: .04em; color: var(--mute); font-weight: 700; padding: .55rem .6rem; border-bottom: 1px solid var(--line); }
+  td { padding: .55rem .6rem; border-bottom: 1px solid var(--line2); font-size: .9rem; vertical-align: middle; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.click { cursor: pointer; } tr.click:hover td { background: #faf6fb; }
+  .tw { border: 1px solid var(--line); border-radius: 5px; overflow: auto; }
+  .pill { display: inline-block; font-size: .74rem; font-weight: 600; padding: .1rem .5rem; border-radius: 3px; white-space: nowrap; }
+  .pill.alto { background: #f8e4e4; color: var(--red); } .pill.medio { background: #fbefd9; color: var(--amb); } .pill.basso { background: #e3f1e8; color: var(--grn); }
+  .barw { display: flex; align-items: center; gap: .5rem; } .bar { flex: 1; height: 8px; background: var(--line2); border-radius: 4px; overflow: hidden; min-width: 60px; } .bar i { display: block; height: 100%; border-radius: 4px; animation: grow .6s ease-out both; }
+  .barw .pc { font-variant-numeric: tabular-nums; font-size: .85rem; min-width: 46px; text-align: right; }
+  .filt { display: flex; flex-wrap: wrap; gap: .8rem; margin-bottom: 1rem; align-items: end; }
+  .fld { display: flex; flex-direction: column; gap: .2rem; } .fld label { font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--mute); }
+  .fld select, .fld input, .fld textarea { padding: .4rem .55rem; border: 1px solid #cfc3d4; border-radius: 4px; background: #fff; min-width: 140px; }
+  .back { background: none; border: 0; color: var(--acc); padding: 0; font-size: .86rem; margin-bottom: .9rem; font-weight: 600; }
+  .btn { border: 1px solid var(--rail); background: var(--rail); color: #fff; border-radius: 4px; padding: .45rem .9rem; font-weight: 600; font-size: .88rem; }
+  .btn.ghost { background: #fff; color: var(--rail); border-color: #cfc3d4; } .btn:hover { filter: brightness(1.12); }
+  .factor { display: grid; grid-template-columns: 1fr 170px; gap: 1rem; padding: .7rem 0; border-bottom: 1px solid var(--line2); align-items: center; }
+  .factor b { font-weight: 600; } .factor .why { font-size: .84rem; color: var(--mute); }
+  .cmp { font-size: .8rem; color: var(--mute); }
+  .say { border-left: 3px solid var(--gold); padding: .5rem .9rem; margin: .5rem 0; background: #fffaf0; border-radius: 0 4px 4px 0; }
+  .models .card h4 { font-family: var(--sf); font-weight: 400; font-size: 1.1rem; margin: 0 0 .3rem; }
+  .status { font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+  .wf { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; align-items: stretch; margin-top: .6rem; }
+  .wf button { text-align: left; background: #fff; border: 1px solid var(--line); border-top: 4px solid var(--acc); border-radius: 5px; padding: .7rem .75rem; font-size: .82rem; position: relative; }
+  .wf button[aria-pressed="true"] { border-color: var(--gold); border-top-color: var(--gold); box-shadow: 0 6px 18px #2b1d331a; }
+  .wf button b { display: block; font-size: .9rem; margin-bottom: .25rem; } .wf button small { color: var(--mute); display: block; line-height: 1.45; }
+  .wf button::after { content: "→"; position: absolute; right: -9px; top: 42%; color: var(--mute); font-size: .9rem; } .wf button:last-child::after { content: ""; }
+  .node { display: inline-block; font-size: .76rem; border: 1px solid #d9cfde; border-radius: 4px; padding: .12rem .45rem; margin: .15rem .2rem .15rem 0; background: #fbf9fc; }
+  .flag { display: inline-block; font-size: .74rem; font-weight: 700; color: var(--red); border: 1px dashed #dba7a7; border-radius: 4px; padding: .1rem .45rem; background: #fdf5f5; }
+  .toast { position: fixed; right: 20px; bottom: 20px; background: var(--rail); color: #fff; padding: .7rem 1rem; border-radius: 5px; font-size: .88rem; box-shadow: 0 10px 30px #0004; animation: in .2s ease-out both; z-index: 50; max-width: 360px; }
+  @media (max-width: 1100px) { .g4 { grid-template-columns: repeat(2, 1fr); } .g3, .g2, .gside { grid-template-columns: 1fr; } .wf { grid-template-columns: repeat(2, 1fr); } .wf button::after { content: ""; } }
+  @media (max-width: 860px) { .shell { flex-direction: column; } .rail { width: 100%; flex: none; height: auto; position: static; } .rfoot { display: none; } .pad { padding: 1.2rem 1rem 3rem; } .top { top: 31px; } }
+</style>
+</head>
+<body>
+<div class="demo-bar"><a href="../../projects/member-churn-forecast.html">← Case study</a><span>Interactive demo · every member, number and partner is generated in your browser · neutral colours · the real tool runs on an office PC and is in Italian</span></div>
+<div class="shell">
+  <aside class="rail" aria-label="Sections">
+    <div class="logo"><span class="mk" aria-hidden="true"><i style="height:12px;background:#d9a441"></i><i style="height:19px;background:#8a5a9e"></i><i style="height:26px;background:#f0cf8a"></i></span><span><span class="t">Renewal forecast</span><span class="s">Member base · demo association</span></span></div>
+    <div class="rg"><h4>Retention</h4><button data-v="dashboard"><i class="g"></i>Dashboard</button><button data-v="list"><i class="g"></i>Member list</button><button data-v="call"><i class="g"></i>Prepare the call</button><button data-v="member"><i class="g"></i>Member card</button></div>
+    <div class="rg"><h4>Reference</h4><button data-v="outcomes"><i class="g"></i>Call outcomes</button><button data-v="models"><i class="g"></i>The three models</button><button data-v="knime"><i class="g"></i>KNIME workflow</button></div>
+    <div class="rfoot">Generated data. The method, the model and the checks are the real ones; names and amounts are not.</div>
+  </aside>
+  <div class="main">
+    <div class="top"><div class="cr">Member base · <b id="crumb">Dashboard</b></div><div class="badge">generated data</div></div>
+    <div class="pad" id="pad"></div>
+  </div>
+</div>
+
+<script>
+// ---------- Dati generati con un seme fisso ----------
+let seed = 20260907; const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+const pick = a => a[Math.floor(rnd() * a.length)];
+const PRE = ['Alfa', 'Beta', 'Delta', 'Orion', 'Vega', 'Nova', 'Atlas', 'Borea', 'Cobalt', 'Duna', 'Ermes', 'Fenice', 'Gamma', 'Iris', 'Lince', 'Mira', 'Nettuno', 'Opale', 'Prisma', 'Quarzo'];
+const SUF = ['Components', 'Logistics', 'Studio', 'Foods', 'Systems', 'Packaging', 'Engineering', 'Textiles', 'Services', 'Print', 'Energy', 'Wood', 'Metals', 'Labs'];
+const FORM = ['Srl', 'Spa', 'Snc', 'Srl'];
+const OFFICES = ['North', 'South', 'East', 'West'];
+const SECTORS = ['Manufacturing', 'Services', 'Food', 'Construction', 'Retail'];
+const PARTNERS = { Manufacturing: 'Partner C · energy', Services: 'Partner A · fleet', Food: 'Partner D · logistics', Construction: 'Partner B · insurance', Retail: 'Partner E · payments' };
+const F = [ // variabili "as-of": calcolate alla scadenza, mai con dati successivi
+  { key: 'first', label: 'First year as a member', coef: 1.6, test: m => m.first, say: 'Welcome call: the three services new members use most, and who to call at the office.' },
+  { key: 'late', label: 'Last fee paid more than 90 days late', coef: 1.3, test: m => m.late, say: 'Check the payment method and propose direct debit, without pressure.' },
+  { key: 'noEvents', label: 'No events in the last 12 months', coef: 0.7, test: m => m.events === 0, say: 'Invite them to the next event at their office, with a topic from their sector.' },
+  { key: 'noAgreements', label: 'Uses no agreement', coef: 0.9, test: m => m.agreements === 0, say: null },
+  { key: 'micro', label: 'Micro company (under 10 people)', coef: 0.3, test: m => m.size === 'micro', say: null },
+  { key: 'debit', label: 'Pays by direct debit', coef: -1.0, test: m => m.debit, say: null },
+  { key: 'unpaid', label: 'Had an unpaid fee in the past', coef: -0.3, test: m => m.unpaid, say: null }
+];
+const B0 = -3.0;
+function makeMember(i, open) {
+  const m = { id: 2000 + i, name: `${pick(PRE)} ${pick(SUF)} ${pick(FORM)}`, office: pick(OFFICES), sector: pick(SECTORS), size: rnd() < .45 ? 'micro' : rnd() < .7 ? 'small' : 'medium' };
+  m.years = rnd() < .22 ? 1 : 2 + Math.floor(rnd() * 14); m.first = m.years === 1;
+  m.late = rnd() < (m.first ? .12 : .2); m.debit = rnd() < .38; m.unpaid = !m.first && rnd() < .12;
+  m.events = rnd() < .42 ? 0 : 1 + Math.floor(rnd() * 5); m.agreements = rnd() < .35 ? 0 : 1 + Math.floor(rnd() * 3);
+  m.fee = 25 * Math.round((150 + rnd() * (m.size === 'medium' ? 2200 : m.size === 'small' ? 900 : 400)) / 25);
+  m.days = open ? Math.round(-40 + rnd() * 200) : null; // giorni alla scadenza
+  m.history = Array.from({ length: Math.min(m.years - 1, 4) }, (_, k) => ({ year: 2025 - k, fee: m.fee, late: k === 0 ? m.late : rnd() < .15 }));
+  return m;
+}
+const logit = (m, skip) => F.reduce((s, f) => s + (skip === f.key ? 0 : (f.test(m) ? f.coef : 0)), B0);
+const prob = m => 1 / (1 + Math.exp(-logit(m)));
+// storico con esito (per contare i tassi e valutare il modello) e periodi aperti (da valutare)
+const HIST = Array.from({ length: 1600 }, (_, i) => { const m = makeMember(i, false); const p = 1 / (1 + Math.exp(-(logit(m) + (rnd() - .5) * 0.6))); m.left = rnd() < p; return m; });
+const OPEN = Array.from({ length: 260 }, (_, i) => makeMember(5000 + i, true));
+OPEN.forEach(m => { m.p = prob(m); m.band = m.p >= .3 ? 'alto' : m.p >= .1 ? 'medio' : 'basso'; m.args = F.filter(f => f.coef > 0 && f.test(m)); m.prio = 4 * m.p * (1 - m.p) * Math.min(1, m.fee / 1200) * (m.args.length ? 1 : .6); });
+const BASE = HIST.filter(m => m.left).length / HIST.length;
+const RATE = {}; F.forEach(f => { const g = HIST.filter(f.test), o = HIST.filter(m => !f.test(m)); RATE[f.key] = { yes: g.filter(m => m.left).length / g.length, no: o.filter(m => m.left).length / o.length, n: g.length }; });
+function auc(scores, labels) { const idx = scores.map((s, i) => i).sort((a, b) => scores[a] - scores[b]); let r = 0, rank = 0, pos = 0; for (let k = 0; k < idx.length; k++) { rank = k + 1; if (labels[idx[k]]) { r += rank; pos++; } } const neg = labels.length - pos; return (r - pos * (pos + 1) / 2) / (pos * neg); }
+const LAB = HIST.map(m => m.left), SC = HIST.map(logit), AUC = auc(SC, LAB);
+const IMP = F.map(f => ({ label: f.label, drop: AUC - auc(HIST.map(m => logit(m, f.key)), LAB) })).sort((a, b) => b.drop - a.drop);
+function lift(share) { const o = HIST.map((m, i) => [SC[i], LAB[i]]).sort((a, b) => b[0] - a[0]); const n = Math.round(o.length * share); const got = o.slice(0, n).filter(x => x[1]).length; return got / LAB.filter(Boolean).length; }
+function roc() { const o = HIST.map((m, i) => [SC[i], LAB[i]]).sort((a, b) => b[0] - a[0]); const P = LAB.filter(Boolean).length, N = LAB.length - P; let tp = 0, fp = 0; const pts = [[0, 0]]; o.forEach(([, l], k) => { l ? tp++ : fp++; if (k % 20 === 0) pts.push([fp / N, tp / P]); }); pts.push([1, 1]); return pts; }
+
+// ---------- Stato e navigazione ----------
+const pct = x => (x * 100).toFixed(x < .1 ? 1 : 0) + '%', eur = x => '€ ' + x.toLocaleString('en');
+const S = { v: 'dashboard', member: null, f: { office: '', band: '', due: '', sort: 'prob' }, outcomes: [], wf: 2 };
+const TITLES = { dashboard: 'Dashboard', list: 'Member list', call: 'Prepare the call', member: 'Member card', outcomes: 'Call outcomes', models: 'The three models', knime: 'KNIME workflow' };
+document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => go(b.dataset.v));
+function go(v, id) { if (id) S.member = OPEN.find(m => m.id === id); if ((v === 'member' || v === 'call') && !S.member) S.member = [...OPEN].sort((a, b) => b.p - a.p)[0]; S.v = v; history.replaceState(null, '', '#' + v); render(); scrollTo(0, 0); }
+function toast(t) { document.querySelectorAll('.toast').forEach(x => x.remove()); const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 4200); }
+const bandColor = b => ({ alto: 'var(--red)', medio: 'var(--amb)', basso: 'var(--grn)' }[b]);
+const bandName = b => ({ alto: 'call first', medio: 'worth a call', basso: 'stable' }[b]);
+const row = m => `<tr class="click" data-id="${m.id}"><td><b>${m.name}</b><br><span class="small muted">${m.office} · ${m.sector} · member for ${m.years} yr</span></td><td><div class="barw"><div class="bar"><i style="width:${m.p * 100}%;background:${bandColor(m.band)}"></i></div><span class="pc">${pct(m.p)}</span></div></td><td><span class="pill ${m.band}">${bandName(m.band)}</span></td><td class="small">${m.args[0] ? m.args[0].label : '<span class="muted">no warning sign</span>'}</td></tr>`;
+const head = '<thead><tr><th>Member</th><th style="width:200px">Chance of not renewing</th><th>Priority</th><th>Main reason</th></tr></thead>';
+
+// ---------- Viste ----------
+function dashboard() {
+  const bins = Array.from({ length: 20 }, (_, i) => OPEN.filter(m => m.p >= i / 20 && m.p < (i + 1) / 20).length), mx = Math.max(...bins);
+  const sorted = [...OPEN].sort((a, b) => b.p - a.p);
+  const n = b => OPEN.filter(m => m.band === b).length;
+  return `<h1>Who stays and who leaves</h1><p class="lead">For every member whose fee is coming up for renewal, the model estimates the chance that they won’t renew. This page shows what data it works on and how the risk is spread across the member base.</p>
+  <div class="warn"><h4>First of all: this data is made up</h4><p>Every company here was generated by this page, with names from a grid of prefixes and suffixes and fees in multiples of 25 euros. <b>No name, amount or ranking here says anything about a real member.</b></p><p>What is real is everything else: how the variables are built, the model, the checks against the usual mistakes, and the shape of what you would see.</p></div>
+  <div class="grid g4"><div class="card tile hero"><div class="k">Members up for renewal</div><div class="v">${OPEN.length}</div><div class="n">open fee periods, scored this morning</div></div><div class="card tile r"><div class="k">Call first</div><div class="v">${n('alto')}</div><div class="n">30% chance or more of not renewing</div></div><div class="card tile a"><div class="k">Worth a call</div><div class="v">${n('medio')}</div><div class="n">between 10% and 30%</div></div><div class="card tile g"><div class="k">Stable</div><div class="v">${n('basso')}</div><div class="n">under 10%</div></div></div>
+  <h2>How the risk is spread</h2><p class="small muted">Each bar is a group of members. Most are calm; the risk concentrates on a few, usually the newest ones. In the history, ${pct(BASE)} of members leave each year.</p>
+  <div class="gside"><div class="card"><div class="hist" aria-label="Risk distribution">${bins.map((b, i) => `<i style="height:${b / mx * 100}%;background:${i >= 6 ? 'var(--red)' : i >= 2 ? 'var(--amb)' : 'var(--grn)'};animation-delay:${i * 25}ms" title="${i * 5}-${i * 5 + 5}%: ${b}"></i>`).join('')}</div><div class="hx"><span>0%</span><span>50%</span><span>100%</span></div><div class="lg"><span><i style="background:var(--grn)"></i>stable</span><span><i style="background:var(--amb)"></i>worth a call</span><span><i style="background:var(--red)"></i>call first</span></div></div>
+  <div class="card"><h3>In short</h3><p class="small" style="margin:.2rem 0">Calling the top 10% of the list reaches <b>${pct(lift(.1))}</b> of the members who would leave; the top 30% reaches <b>${pct(lift(.3))}</b>.</p><p class="small muted">Measured on the generated history. Predicting is not keeping: whether calls work is measured with a control group.</p><button class="btn ghost" data-go="models">See how it’s measured</button></div></div>
+  <h2>The ten most at risk</h2><p class="small muted">With the main reason next to each. Click to open the card.</p><div class="tw"><table>${head}<tbody>${sorted.slice(0, 10).map(row).join('')}</tbody></table></div>
+  <h2>The ten most solid</h2><p class="small muted">A sanity check: if new members who pay late showed up here, something would be wrong.</p><div class="tw"><table>${head}<tbody>${sorted.slice(-10).reverse().map(row).join('')}</tbody></table></div>`;
+}
+function list() {
+  const f = S.f; let l = OPEN.filter(m => (!f.office || m.office === f.office) && (!f.band || m.band === f.band) && (!f.due || (f.due === 'past' ? m.days < 0 : f.due === 'soon' ? m.days >= 0 && m.days <= 60 : m.days > 60)));
+  l = l.sort((a, b) => f.sort === 'prio' ? b.prio - a.prio : f.sort === 'value' ? b.fee - a.fee : b.p - a.p);
+  const sel = (id, opts, v) => `<select id="${id}">${opts.map(([k, t]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  return `<h1>Member list</h1><p class="lead">Every member with an open fee period. Click a row to open the card.</p>
+  <div class="note">Sorted by risk, from most to least exposed. “Sort by” also offers <b>work priority</b>, often more useful: a member almost certainly lost and one almost certainly staying both drop down, because a call changes neither. Priority puts first who is in the middle band, is worth more and has at least one concrete argument.</div>
+  <div class="filt"><div class="fld"><label for="f-office">Office</label>${sel('f-office', [['', 'all'], ...OFFICES.map(o => [o, o])], f.office)}</div><div class="fld"><label for="f-band">Priority</label>${sel('f-band', [['', 'all'], ['alto', 'call first'], ['medio', 'worth a call'], ['basso', 'stable']], f.band)}</div><div class="fld"><label for="f-due">Fee due</label>${sel('f-due', [['', 'any time'], ['past', 'already due'], ['soon', 'within 60 days'], ['later', 'later']], f.due)}</div><div class="fld"><label for="f-sort">Sort by</label>${sel('f-sort', [['prob', 'risk'], ['prio', 'work priority'], ['value', 'member value']], f.sort)}</div><span class="small muted" style="padding-bottom:.45rem">${l.length} members</span></div>
+  <div class="tw"><table>${head}<tbody>${l.slice(0, 40).map(row).join('') || '<tr><td colspan="4" class="muted">No member matches these filters.</td></tr>'}</tbody></table></div>${l.length > 40 ? `<p class="small muted">Showing the first 40 of ${l.length}.</p>` : ''}`;
+}
+function factorsHtml(m) {
+  return F.filter(f => f.test(m)).map(f => { const r = RATE[f.key], up = f.coef > 0; return `<div class="factor"><div><b>${up ? '▲' : '▼'} ${f.label}</b><div class="why">Among members in this situation, <b>${pct(r.yes)}</b> left, against <b>${pct(r.no)}</b> of the others (counted on ${r.n} past periods).${f.key === 'unpaid' ? ' Valid as a predictor, wrong as a lesson: who stayed after an unpaid fee is a selected group.' : ''}</div></div><div class="barw"><div class="bar"><i style="width:${Math.min(100, r.yes * 200)}%;background:${up ? 'var(--red)' : 'var(--grn)'}"></i></div><span class="pc">${pct(r.yes)}</span></div></div>`; }).join('') || '<p class="muted">No factor stands out: this member looks like the average.</p>';
+}
+function member() {
+  const m = S.member;
+  return `<button class="back" data-go="list">← Member list</button><h1>${m.name}</h1><p class="lead">${m.office} office · ${m.sector} · ${m.size} company · member for ${m.years} year${m.years > 1 ? 's' : ''} · fee ${eur(m.fee)} · ${m.days < 0 ? `due ${-m.days} days ago` : `due in ${m.days} days`}</p>
+  <div class="grid g3"><div class="card tile hero"><div class="k">Chance of not renewing</div><div class="v">${pct(m.p)}</div><div class="n">${bandName(m.band)} · base rate ${pct(BASE)}</div></div><div class="card tile"><div class="k">Events, last 12 months</div><div class="v">${m.events}</div><div class="n">attended at any office</div></div><div class="card tile"><div class="k">Agreements used</div><div class="v">${m.agreements}</div><div class="n">${m.debit ? 'pays by direct debit' : 'pays by bank transfer'}</div></div></div>
+  <h2>Why this estimate</h2><p class="small muted">Explained with exit rates counted in the history, not with the model’s coefficients: those are correlated with each other and would mislead.</p><div class="card">${factorsHtml(m)}</div>
+  <h2>Fee history</h2>${m.history.length ? `<div class="tw"><table><thead><tr><th>Year</th><th class="num">Fee</th><th>Paid</th></tr></thead><tbody>${m.history.map(h => `<tr><td>${h.year}</td><td class="num">${eur(h.fee)}</td><td>${h.late ? '<span class="pill medio">over 90 days late</span>' : '<span class="pill basso">on time</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">First year: no history yet. That is exactly why “first year” is a variable of its own: a zero delay would otherwise mix punctual members with brand-new ones.</p>'}
+  <p style="margin-top:1.2rem"><button class="btn" data-go="call">Prepare the call →</button></p>`;
+}
+function call() {
+  const m = S.member, says = F.filter(f => f.test(m) && f.say).map(f => f.say);
+  if (!m.agreements) says.push(`Propose an agreement that fits a ${m.sector.toLowerCase()} company: ${PARTNERS[m.sector]}.`);
+  if (!says.length) says.push('No specific lever: a short courtesy call before the renewal is enough.');
+  return `<button class="back" data-go="member">← Member card</button><h1>Prepare the call</h1><p class="lead"><b>${m.name}</b> · ${m.office} office · ${pct(m.p)} chance of not renewing · ${bandName(m.band)}</p>
+  <div class="gside"><div><h2 style="margin-top:0">What to say</h2>${says.map(s => `<div class="say">${s}</div>`).join('')}<p class="small muted">Suggestions come from the measured factors, not from a language model. The person calling decides.</p></div>
+  <form class="card" id="outcome"><h3>Call outcome</h3><div class="fld" style="margin-bottom:.7rem"><label for="o-res">Result</label><select id="o-res"><option value="">choose…</option><option>Renews</option><option>Thinking about it</option><option>Leaving</option><option>Not reached, call back</option></select></div>
+  <div class="fld" style="margin-bottom:.7rem"><label for="o-what">What was offered</label><select id="o-what"><option>Nothing specific</option><option>Direct debit</option><option>An event</option><option>An agreement</option></select></div>
+  <div class="fld" style="margin-bottom:.7rem"><label for="o-note">Note (no personal data)</label><textarea id="o-note" rows="2"></textarea></div>
+  <button class="btn" type="submit">Save the outcome</button><p class="small muted" id="o-msg" role="status" style="margin:.6rem 0 0"></p></form></div>`;
+}
+function outcomes() {
+  const need = 300, n = S.outcomes.length + 41;
+  return `<h1>Call outcomes</h1><p class="lead">Every call is saved here. The outcomes are the data the third model needs: without them nobody can say which action works on which member.</p>
+  <div class="grid g3"><div class="card tile hero"><div class="k">Outcomes collected</div><div class="v">${n}</div><div class="n">${S.outcomes.length} saved in this demo session</div></div><div class="card tile"><div class="k">Needed for the uptake model</div><div class="v">~${need}</div><div class="n">with a control group: two offices, one quarter</div></div><div class="card tile"><div class="k">Progress</div><div class="v">${pct(n / need)}</div><div class="barw"><div class="bar"><i style="width:${n / need * 100}%;background:var(--gold)"></i></div></div></div></div>
+  <h2>Saved in this session</h2>${S.outcomes.length ? `<div class="tw"><table><thead><tr><th>Member</th><th>Result</th><th>Offered</th><th class="num">Risk at the time</th></tr></thead><tbody>${S.outcomes.map(o => `<tr><td>${o.name}</td><td>${o.res}</td><td>${o.what}</td><td class="num">${pct(o.p)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">None yet: open a member, prepare the call and save an outcome.</p>'}`;
+}
+function models() {
+  const pts = roc(), path = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${(20 + x * 260).toFixed(1)},${(280 - y * 260).toFixed(1)}`).join(' ');
+  const mxImp = Math.max(...IMP.map(i => i.drop));
+  return `<h1>The three models</h1><p class="lead">Three questions, kept apart on purpose. Mixing them would give one number that answers none of them.</p>
+  <div class="grid g3 models"><div class="card"><div class="status" style="color:var(--grn)">in use</div><h4>Retention</h4><p class="small">Who is likely not to renew. Logistic regression on the as-of variables. AUC on this demo history: <b>${AUC.toFixed(3)}</b>.</p></div><div class="card"><div class="status" style="color:var(--amb)">to validate</div><h4>Affinity</h4><p class="small">Which agreement or event to propose, from what similar members already use. Counted, not learned.</p></div><div class="card"><div class="status" style="color:var(--mute)">waiting for data</div><h4>Uptake</h4><p class="small">Whether a call or an offer changes the outcome. It can’t be built until call outcomes are collected, so it isn’t.</p></div></div>
+  <div class="gside" style="margin-top:1.1rem"><div class="card"><h3>ROC curve · retention model</h3><svg viewBox="0 0 300 300" style="width:100%;max-width:380px" role="img" aria-label="ROC curve, AUC ${AUC.toFixed(2)}"><rect x="20" y="20" width="260" height="260" fill="#fbf9fc" stroke="#e6dfe8"/><path d="M20,280 L280,20" stroke="#cfc3d4" stroke-dasharray="4 4"/><path d="${path}" fill="none" stroke="#8a5a9e" stroke-width="2.5"/><text x="150" y="298" font-size="10" text-anchor="middle" fill="#74687c">members wrongly flagged →</text><text x="8" y="150" font-size="10" text-anchor="middle" fill="#74687c" transform="rotate(-90 8 150)">leavers caught →</text><text x="200" y="250" font-size="13" fill="#22192a">AUC ${AUC.toFixed(3)}</text></svg></div>
+  <div class="card"><h3>What calling a share of the list gives</h3><table><thead><tr><th>Call the top</th><th class="num">Leavers reached</th><th class="num">Lift</th></tr></thead><tbody>${[.1, .2, .3].map(s => `<tr><td>${s * 100}% of the list</td><td class="num">${pct(lift(s))}</td><td class="num">${(lift(s) / s).toFixed(1)}×</td></tr>`).join('')}</tbody></table>
+  <h3 style="margin-top:1.1rem">Choices that held</h3><ul class="small" style="padding-left:1.1rem;margin:0"><li>Validation split <b>by member</b>, not by row (5 splits).</li><li>Open periods are scored, never used for training.</li><li>Exits nobody can predict (closures, mergers) are left out of the target.</li><li>In the real project 8 variables did as well as 50, and gradient boosting lost to the logistic model three times out of three.</li></ul></div></div>
+  <h2>Which variables matter</h2><p class="small muted">Computed in your browser: how much the AUC drops when one variable is switched off. The real project uses permutation importance, which asks the same question.</p><div class="card">${IMP.map(i => `<div class="factor" style="grid-template-columns:1fr 240px"><span>${i.label}</span><div class="barw"><div class="bar"><i style="width:${Math.max(2, i.drop / mxImp * 100)}%;background:var(--acc)"></i></div><span class="pc">−${i.drop.toFixed(3)}</span></div></div>`).join('')}</div>`;
+}
+const WF = [
+  { t: 'Read', s: '9 CSV tables', nodes: ['CSV Reader ×9'], txt: 'Members, fee payments, agreements, events and exits, as exported from the member registry. In the demo and in the project the data is synthetic.' },
+  { t: 'Join & count', s: 'one row per fee period', nodes: ['Joiner ×9', 'GroupBy ×14', 'Cross Joiner'], txt: 'Each fee period gets what was known at its due date: events in the previous 12 months, agreements in use, how the last fee was paid.' },
+  { t: 'Variables as-of', s: 'no data from the future', nodes: ['Lag Column ×2', 'Expression ×10', 'Rule Engine ×2', 'Expression Row Filter ×3'], txt: 'Previous-year values come from Lag Column, so a 2019 row never sees 2020. Rule Engine marks the first year and the target; exits nobody can predict are filtered out.', flag: 'CHECK: status column excluded, it copies the target' },
+  { t: 'Split & train', s: '70/30, stratified, fixed seed', nodes: ['Partitioning', 'Logistic Regression Learner', 'Logistic Regression Predictor ×2'], txt: 'A stratified 70/30 split with a fixed seed, so every run gives the same numbers. Nine predictors, the same family as the Python model.' },
+  { t: 'Check', s: 'quality and leakage alarm', nodes: ['Scorer', 'ROC Curve'], txt: 'Confusion matrix and ROC curve. An AUC that is too good is treated as a bug, not a success: it usually means a variable that knows the answer.', flag: 'STOP if AUC > 0.85' },
+  { t: 'List', s: 'ready for each office', nodes: ['Sorter ×6', 'Row Filter ×5', 'CSV Writer ×9'], txt: 'Open periods are scored, put in priority bands and written as one list per office, sorted for whoever makes the calls.' }
+];
+function knime() {
+  const w = WF[S.wf];
+  return `<h1>The same model in KNIME</h1><p class="lead">The pipeline was first built by hand in KNIME, node by node (103 nodes), to check every step visually. Then a Python script generated a clean workflow (77 nodes) from the same building blocks, so it can be rebuilt identically when the data changes.</p>
+  <div class="note">This is a redrawing, not a screenshot: blocks and node counts match the generated workflow, the data does not exist here. Click a block.</div>
+  <div class="wf" role="group" aria-label="Workflow blocks">${WF.map((b, i) => `<button data-wf="${i}" aria-pressed="${i === S.wf}"><b>${i + 1}. ${b.t}</b><small>${b.s}</small></button>`).join('')}</div>
+  <div class="card" style="margin-top:1rem"><h3>${S.wf + 1}. ${w.t}</h3><p style="margin:.2rem 0 .7rem;max-width:80ch">${w.txt}</p><div>${w.nodes.map(n => `<span class="node">${n}</span>`).join('')}</div>${w.flag ? `<p style="margin:.8rem 0 0"><span class="flag">${w.flag}</span> <span class="small muted">annotation on the node, read before running</span></p>` : ''}</div>
+  <h2>Why both Python and KNIME</h2><div class="grid g2"><div class="card"><h3>Python (pandas, scikit-learn)</h3><p class="small" style="margin:0">Builds the 56 variables, compares models, serves the local web app this demo recreates. Good for testing ideas fast and keeping every step in code.</p></div><div class="card"><h3>KNIME</h3><p class="small" style="margin:0">Shows the same steps as boxes and arrows. Analysts who don’t write code can open it, follow the data and rerun it. The workflow file is generated, so it never drifts from the Python version.</p></div></div>`;
+}
+
+function render() {
+  document.querySelectorAll('[data-v]').forEach(b => { if (b.dataset.v === S.v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  $('#crumb').textContent = TITLES[S.v];
+  const pad = $('#pad'); pad.innerHTML = { dashboard, list, call, member, outcomes, models, knime }[S.v](); pad.style.animation = 'none'; void pad.offsetWidth; pad.style.animation = '';
+  pad.querySelectorAll('tr[data-id]').forEach(r => r.onclick = () => go('member', +r.dataset.id));
+  pad.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
+  pad.querySelectorAll('[data-wf]').forEach(b => b.onclick = () => { S.wf = +b.dataset.wf; render(); });
+  [['f-office', 'office'], ['f-band', 'band'], ['f-due', 'due'], ['f-sort', 'sort']].forEach(([id, k]) => { const el = $('#' + id); if (el) el.onchange = () => { S.f[k] = el.value; render(); }; });
+  const form = $('#outcome');
+  if (form) form.onsubmit = e => { e.preventDefault(); const res = $('#o-res').value; if (!res) { $('#o-msg').textContent = 'Choose a result first.'; $('#o-msg').style.color = 'var(--red)'; return; } if (/@|\d{6,}/.test($('#o-note').value)) { $('#o-msg').textContent = 'The note looks like it contains an email or a phone number: remove it.'; $('#o-msg').style.color = 'var(--red)'; return; } S.outcomes.unshift({ name: S.member.name, res, what: $('#o-what').value, p: S.member.p }); toast('Outcome saved. It will feed the uptake model.'); go('outcomes'); };
+}
+function $(s) { return document.querySelector(s); }
+const h = location.hash.slice(1);
+if (TITLES[h]) { S.v = h; if (h === 'member' || h === 'call') S.member = [...OPEN].sort((a, b) => b.p - a.p)[0]; }
+if (h === 'list-priority') { S.v = 'list'; S.f.sort = 'prio'; }
+render();
+</script>
+</body>
+</html>

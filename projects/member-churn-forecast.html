@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Member Renewal Forecast &amp; Data Analysis - case study</title>
+<meta name="description" content="A churn-risk model for the members of a business association: leakage-safe as-of variables, logistic regression, a local web app that tells who to call and why, and the same pipeline in KNIME.">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap"><a class="brand" href="../index.html">Mattia Baldassarre</a><nav class="nav"><a href="../index.html#projects">Projects</a><a href="../index.html#experience">Experience</a><a href="../index.html#contact">Contact</a></nav></div></header>
+
+<main class="wrap case">
+  <p class="eyebrow">Work project · Compagnia delle Opere · Sep 2026</p>
+  <h1>Member Renewal Forecast &amp; Data Analysis</h1>
+  <p class="lead">A business association doesn't know in advance which members won't renew. I built a model that estimates, for every member whose fee is due, the chance of not renewing, and a small local app that turns it into a call list: who to call first, why, and what to offer. The same pipeline also exists as a KNIME workflow, so analysts who don't write code can open and rerun it.</p>
+  <p class="meta"><span>Role: data analysis, modelling and app (with an AI coding agent)</span><span>Status: prototype on synthetic data, waiting for the real data</span><span>Code: private (employer's property)</span></p>
+  <div class="btns"><a class="btn primary" href="../demos/member-churn-forecast/">Open the interactive demo →</a><a class="btn" href="../demos/member-churn-forecast/#knime">See the KNIME workflow</a></div>
+  <p class="it" style="margin-top:22px"><strong>In italiano:</strong> modello di machine learning che stima, per ogni socio con la quota in scadenza, la probabilità di non rinnovare. Un sito locale ordina chi chiamare, spiega il perché con tassi misurati e raccoglie l'esito delle telefonate. La stessa pipeline è anche un workflow KNIME generato da Python. È un prototipo costruito su dati sintetici con la struttura dell'archivio vero: il risultato consegnabile è il metodo, non il numero.</p>
+
+  <div class="facts">
+    <div class="fact"><b>56</b><span>"as-of" variables per fee period, none from the future</span></div>
+    <div class="fact"><b>0.73</b><span>AUC, 5 splits by member (synthetic data)</span></div>
+    <div class="fact"><b>3.3×</b><span>lift: calling the top 10% reaches a third of the leavers</span></div>
+    <div class="fact"><b>103 → 77</b><span>KNIME nodes: built by hand, then generated from Python</span></div>
+  </div>
+
+  <div class="prose">
+    <h2>The problem</h2>
+    <p>The association renews membership fees every year, and some members quietly don't. Nobody knew in advance who was at risk or what would make a difference, so calls were made late and to everyone. There was a second question too: which commercial agreements are worth pushing and which should be renegotiated.</p>
+    <p>One constraint shaped everything: the project had to start on a <b>synthetic dataset</b> with the same structure as the real member registry. So the goal was a pipeline that is correct and ready to plug into the real data, not a score to show off.</p>
+
+    <h2>What I built</h2>
+    <ul>
+      <li><b>A Python pipeline</b> (pandas, scikit-learn): data exploration, the target definition with censoring, 56 variables per fee period, model comparison and the scored list.</li>
+      <li><b>A local web app</b> with 11 views. It retrains the models at start-up in about 15 seconds. The main views:
+        <ul>
+          <li>a dashboard of how risk is spread;</li>
+          <li>a member list sorted by risk or by <i>work priority</i>;</li>
+          <li>a member card that explains the estimate;</li>
+          <li>"prepare the call", with what to say and a form to record the outcome;</li>
+          <li>a page on model quality and limits.</li>
+        </ul></li>
+      <li><b>Three models kept apart</b>: <i>retention</i> (who might leave, logistic regression), <i>affinity</i> (which agreement or event to propose) and <i>uptake</i> (whether a call changes the outcome). The third is declared "not buildable yet": it needs call outcomes, and the app collects them.</li>
+      <li><b>A KNIME workflow</b> of the same pipeline: first built by hand, node by node, then <b>generated from Python</b> with checkpoints written on the nodes.</li>
+    </ul>
+
+    <h2>How it works</h2>
+    <div class="flow" aria-label="Pipeline diagram">
+      <div class="node">Member registry<small>12 CSV tables · synthetic</small></div><span class="arrow">→</span>
+      <div class="node">As-of variables<small>56 per fee period + target</small></div><span class="arrow">→</span>
+      <div class="node">Logistic regression<small>validated by member</small></div><span class="arrow">→</span>
+      <div class="node">Local web app<small>call list · reasons · outcomes</small></div>
+    </div>
+    <div class="flow">
+      <div class="node">Same CSV tables</div><span class="arrow">→</span>
+      <div class="node">KNIME workflow<small>77 nodes, generated by a Python script</small></div><span class="arrow">→</span>
+      <div class="node">One call list per office</div>
+    </div>
+
+    <h2>Technical choices I'm proud of</h2>
+    <ul>
+      <li><b>No data from the future.</b> Every variable is computed at the fee's due date. I left out a bank estimate whose recalculation always falls in 2026: using it on a 2019 row would mean knowing the future.</li>
+      <li><b>Leakage caught and excluded.</b> The member "status" column reproduced the target exactly. Outcome columns sit in an explicit exclusion list, and the KNIME workflow stops if the AUC is suspiciously high (above 0.85).</li>
+      <li><b>Validation by member, not by row.</b> The same company never appears in both training and test (<code>GroupShuffleSplit</code>, 5 splits).</li>
+      <li><b>Censoring handled.</b> Periods still open are scored, never used for training. Exits nobody can predict (closures, mergers, transfers) are left out of the target: it was the only change that actually raised the AUC.</li>
+      <li><b>Traps found in the data.</b> A zero payment delay mixed punctual members with brand-new ones, so "first year" became its own variable. A past unpaid fee <i>lowers</i> the risk, because whoever stayed after it is a selected group: valid as a predictor, wrong as a lesson.</li>
+      <li><b>Simple on purpose, and measured.</b> 8 variables did as well as 50 (0.7326 vs 0.7304), and gradient boosting lost to the logistic model in three attempts out of three. The simpler model is easier to explain to the people who make the calls.</li>
+      <li><b>Honest explanations.</b> A member's card uses exit rates counted in the history, not the model's coefficients, which are correlated with each other. Importance is measured by permutation.</li>
+      <li><b>Predicting is not keeping.</b> The handover proposes a control group (two offices, one quarter) to measure whether the calls actually work.</li>
+      <li><b>KNIME generated from code.</b> I read the node configuration keys from KNIME's own files, so the workflow can be rebuilt identically when the data changes.</li>
+    </ul>
+
+    <h2>Everyday data work</h2>
+    <p>The model grew out of the data work I do for the national office and the local offices: recurring analyses in Excel, checking which member companies fall under a commercial agreement, splitting the results for each local office, and cleaning registries before they are used elsewhere. Those files hold real member and bank data, so they stay private; the method is the same one used here.</p>
+
+    <h2>Tools and why I chose them</h2>
+    <ul>
+      <li><b>pandas:</b> the data is a dozen related tables; joins, group-bys and time windows are where most of the work is.</li>
+      <li><b>scikit-learn:</b> <code>Pipeline</code> and <code>ColumnTransformer</code> keep scaling and encoding inside cross-validation, so no information leaks from the test set.</li>
+      <li><b>Logistic regression:</b> it matched more complex models on this data, and a probability with clear factors is something a person can act on.</li>
+      <li><b>KNIME:</b> the analysts can see each step as a box, follow the data and rerun it without writing code.</li>
+      <li><b>Python's standard HTTP server and one HTML page:</b> no framework to install on an office PC, and the app works offline.</li>
+    </ul>
+
+    <h2>Honest limits</h2>
+    <ul>
+      <li>All the quality numbers come from the synthetic dataset. On real data they have to be measured again, and the ceiling of the AUC here is the noise of the generator.</li>
+      <li>Some views ("prepare the call", "affinity") are still to be validated with the people who will use them.</li>
+      <li>There are no automated tests yet, and the Python package versions aren't pinned.</li>
+    </ul>
+
+    <h2>Stack</h2>
+    <div class="stack"><span>Python</span><span>pandas</span><span>NumPy</span><span>scikit-learn</span><span>Logistic regression</span><span>Permutation importance</span><span>KNIME Analytics Platform</span><span>http.server</span><span>Vanilla JavaScript</span><span>Excel</span></div>
+
+    <p class="note" style="margin-top:28px">The source code belongs to my employer and stays private. The demo generates its own members in the browser and uses a neutral theme. I'm happy to walk through the code and the KNIME workflow in an interview.</p>
+  </div>
+</main>
+
+<footer><div class="wrap"><a href="../index.html">← All projects</a></div></footer>
+</body>
+</html>
